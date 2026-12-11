@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>传奇 · 像素原型 v63</title>
-<meta name="game-version" content="v63">
+<title>传奇 · 像素原型 v65</title>
+<meta name="game-version" content="v65">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:100%;height:100%;overflow:hidden;background:#08090a;
@@ -658,6 +658,27 @@ border:1px solid #6a5520;border-radius:4px;outline:none;text-align:center;letter
   .card ul{font-size:10px}
   .csTitle{font-size:16px;letter-spacing:4px}
 }
+/* ---------- 手机虚拟摇杆 ---------- */
+#joyBase{position:fixed;left:18px;bottom:20px;width:122px;height:122px;border-radius:50%;
+  background:radial-gradient(circle,rgba(20,24,30,.28),rgba(20,24,30,.5));
+  border:2px solid rgba(232,198,124,.45);display:none;touch-action:none;z-index:30;
+  -webkit-user-select:none;user-select:none}
+body.touch #joyBase{display:block}
+#joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;
+  border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9b0,#c8a24a);
+  opacity:.9;box-shadow:0 2px 10px rgba(0,0,0,.45);will-change:transform}
+#atkBtn{position:fixed;right:20px;bottom:24px;width:94px;height:94px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ff9a72,#a83a2a);color:#fff;font-size:34px;
+  line-height:1;display:none;align-items:center;justify-content:center;z-index:30;
+  border:2px solid rgba(255,220,170,.6);touch-action:none;-webkit-user-select:none;user-select:none;
+  box-shadow:0 4px 14px rgba(0,0,0,.45)}
+body.touch #atkBtn{display:flex}
+#atkBtn:active{transform:scale(.94)}
+/* 手机端把底部 UI 上移，别和摇杆/攻击键打架 */
+body.touch #potions{bottom:136px;right:16px}
+body.touch #buffBar{bottom:136px;right:84px}
+body.touch #skillBar{bottom:152px}
+body.touch #hint{display:none}
 </style>
 </head>
 <body>
@@ -677,6 +698,9 @@ border:1px solid #6a5520;border-radius:4px;outline:none;text-align:center;letter
 <button class="ui" id="townBtn">回城石 · R</button>
 <button class="ui" id="lotteryBtn">抽奖 · 物质</button>
 <button class="ui" id="colBtn">收藏 0/20 · C</button>
+
+<div id="joyBase"><div id="joyKnob"></div></div>
+<button id="atkBtn">⚔</button>
 
 <div id="miniWrap" class="tr">
   <div id="miniMove">位置</div>
@@ -1230,7 +1254,7 @@ var map = [], props = [], propMap = {};
 var SPAWN = { x: 78, y: 78 };
 var mapIndex = 0;
 var PAL = buildPal(BIOMES[0], 'A');
-var SAFE = { x0: 71, y0: 71, w: 14, h: 14 };   // 安全屋：14×14（再扩一圈，内部仍 72~83）
+var SAFE = { x0: 69, y0: 69, w: 18, h: 18 };   // 安全屋：18×18（内部 70~85，南门仍在 77/78 列）
 function isSafe(x, y){
   return x >= SAFE.x0 && x < SAFE.x0 + SAFE.w && y >= SAFE.y0 && y < SAFE.y0 + SAFE.h;
 }
@@ -2015,8 +2039,8 @@ function newMob(){
   mobStats(m, lv, 0);   // 野外只刷白色怪物
   return m;
 }
-var SAFE_CLEAR_R = 10;   // 安全屋墙体外的禁刷缓冲（格）
-var SAFE_TREE_R = 15;    // 安全屋周边清空树石的半径（格）
+var SAFE_CLEAR_R = 13;   // 安全屋墙体外的禁刷缓冲（格）
+var SAFE_TREE_R = 19;    // 安全屋周边清空树石的半径（格）
 // 怪物只在人物附近刷新：附近维持固定数量，走远了自动消失
 var MOB_COUNT = 40;        // 进图初始数量
 var MOB_NEAR_MAX = 70;     // 人物附近维持的怪物上限
@@ -3356,6 +3380,86 @@ window.addEventListener('keydown', function(e){
 });
 window.addEventListener('keyup', function(e){ keys[e.key.toLowerCase()] = false; });
 window.addEventListener('blur', function(){ keys = {}; });
+
+/* ================= 手机虚拟摇杆 ================= */
+var joyActive = false, joyVec = { x: 0, y: 0 }, joyPointer = null;
+var atkHold = false, JOY_R = 46;
+var joyBaseEl = document.getElementById('joyBase');
+var joyKnobEl = document.getElementById('joyKnob');
+var atkBtnEl = document.getElementById('atkBtn');
+var isTouchDevice = ('ontouchstart' in window) ||
+                    (navigator.maxTouchPoints || 0) > 0 ||
+                    (window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+if (isTouchDevice) document.body.classList.add('touch');
+function joyGlobalOn(){
+  var r = joyBaseEl.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+function joyApply(dx, dy){
+  var len = Math.hypot(dx, dy);
+  if (len < 0.001) len = 1;
+  var cl = Math.min(len, JOY_R);
+  joyKnobEl.style.transform = 'translate(' + (dx / len * cl).toFixed(1) + 'px,' +
+                              (dy / len * cl).toFixed(1) + 'px)';
+  var mag = cl / JOY_R;
+  if (mag < 0.16){ joyActive = false; joyVec.x = 0; joyVec.y = 0; return; }
+  // 屏幕方向 → 世界方向（等距投影反算）
+  var wx = dx / TW + dy / TH, wy = dy / TH - dx / TW;
+  var wl = Math.hypot(wx, wy) || 1;
+  joyVec.x = wx / wl * mag;
+  joyVec.y = wy / wl * mag;
+  joyActive = true;
+}
+function joyReset(){
+  joyPointer = null; joyActive = false; joyVec.x = 0; joyVec.y = 0;
+  if (joyKnobEl) joyKnobEl.style.transform = 'translate(0,0)';
+}
+if (joyBaseEl){
+  joyBaseEl.addEventListener('pointerdown', function(e){
+    e.preventDefault();
+    joyPointer = e.pointerId;
+    try { joyBaseEl.setPointerCapture(e.pointerId); } catch (err){}
+    var c0 = joyGlobalOn();
+    joyApply(e.clientX - c0.x, e.clientY - c0.y);
+  });
+  joyBaseEl.addEventListener('pointermove', function(e){
+    if (joyPointer !== e.pointerId) return;
+    e.preventDefault();
+    var c1 = joyGlobalOn();
+    joyApply(e.clientX - c1.x, e.clientY - c1.y);
+  });
+  ['pointerup', 'pointercancel', 'pointerout', 'pointerleave'].forEach(function(ev){
+    joyBaseEl.addEventListener(ev, function(e){
+      if (joyPointer !== null && e.pointerId !== joyPointer) return;
+      joyReset();
+    });
+  });
+}
+if (atkBtnEl){
+  atkBtnEl.addEventListener('pointerdown', function(e){
+    e.preventDefault(); atkHold = true;
+    try { atkBtnEl.setPointerCapture(e.pointerId); } catch (err){}
+  });
+  ['pointerup', 'pointercancel', 'pointerleave', 'pointerout'].forEach(function(ev){
+    atkBtnEl.addEventListener(ev, function(){ atkHold = false; });
+  });
+}
+/* 按住攻击键：自动打最近的怪（没目标就找 7 格内最近的） */
+function mobileAttackTick(){
+  if (!atkHold || atkCd > 0 || casting) return;
+  var reach = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue') ? 1.35 : 5.4;
+  var t = targetMob;
+  if (!t || t.dead) t = nearestMob(Math.max(7, reach + 1));
+  if (!t || t.dead) return;
+  var d = Math.hypot(t.x - px, t.y - py);
+  if (d > reach + 0.65) return;
+  targetMob = t;
+  doAttack(t);
+}
+/* 桌面端按 J 可以预览摇杆布局 */
+window.addEventListener('keydown', function(e){
+  if (e.key && e.key.toLowerCase() === 'j') document.body.classList.toggle('touch');
+});
 
 function screenToWorld(clientX, clientY){
   var rect = cv.getBoundingClientRect();
@@ -4791,7 +4895,7 @@ var curPalKey = 'PIX';
 var styleNameEl = document.getElementById('styleName');
 
 /* ================= 传送阵 ================= */
-var PORTAL = { x: 78, y: 75 };
+var PORTAL = { x: 77, y: 75 };
 var portalPanel = document.getElementById('portalPanel');
 var portalOpen = false, portalCool = 0;
 
@@ -5479,7 +5583,7 @@ function closeExch(){
 }
 
 /* ================= 商人 NPC ================= */
-var NPC = { x: 81, y: 80 };
+var NPC = { x: 71, y: 75 };              // 商人：左墙 上
 var npcPanelEl = document.getElementById('npcPanel');
 var npcOpen = false, npcCool = 0, npcStock = [];
 function drawMerchant(x, y, t){
@@ -5580,6 +5684,30 @@ var NPC_LABEL = {
   wardrobe: ['衣橱', '#ffc8e8'],
   tower:    ['塔灵', '#bfe8ff']
 };
+/* 每个 NPC 脚下的摊位地垫，让摊位一眼能认出来 */
+var STALL_COL = { shop: '#8a3a2a', stash: '#2f5c63', save: '#7a6428',
+                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52' };
+function drawStallMat(x, y, kind, t){
+  var col = STALL_COL[kind] || '#4a3a24';
+  ctx.save();
+  ctx.globalAlpha = 0.42;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 26); ctx.lineTo(x + 36, y - 9);
+  ctx.lineTo(x, y + 8); ctx.lineTo(x - 36, y - 9);
+  ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 0.75;
+  ctx.strokeStyle = '#e8c67c'; ctx.lineWidth = 1.5; ctx.stroke();
+  // 地垫外圈的一圈小灯
+  var gp = 0.5 + Math.sin((t || 0) * 2.2) * 0.5;
+  ctx.globalAlpha = 0.20 + gp * 0.25;
+  ctx.strokeStyle = '#ffe9b0'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 30); ctx.lineTo(x + 41, y - 10);
+  ctx.lineTo(x, y + 11); ctx.lineTo(x - 41, y - 10);
+  ctx.closePath(); ctx.stroke();
+  ctx.restore();
+}
 function drawNpcLabels(camX, camY){
   var L = npcPoints();
   ctx.textAlign = 'center';
@@ -5913,10 +6041,10 @@ function repairAll(){
 document.getElementById('closeNpc').addEventListener('click', closeNpc);
 
 /* ================= 仓库 + 存档（NPC） ================= */
-var KEEPER = { x: 75, y: 79 }, SAVE_NPC = { x: 76, y: 77 };
-var EXCH_NPC = { x: 80, y: 76 };     // 物质兑换使
-var TEAM_NPC = { x: 74, y: 82 };     // 战友招募
-var WARDROBE_NPC = { x: 78, y: 82 }; // 衣橱
+var KEEPER = { x: 71, y: 79 }, SAVE_NPC = { x: 84, y: 75 };   // 仓库：左墙 中 / 存档：右墙 上
+var EXCH_NPC = { x: 84, y: 79 };     // 物质兑换使：右墙 中
+var TEAM_NPC = { x: 84, y: 83 };     // 战友招募：右墙 下
+var WARDROBE_NPC = { x: 71, y: 83 }; // 衣橱：左墙 下
 var STASH_MAX = 100, SAVE_SLOTS = 10;
 var stash = [];
 for (var si0 = 0; si0 < STASH_MAX; si0++) stash.push(null);
@@ -7014,6 +7142,7 @@ function update(dt){
   updateMobShots(dt);
   updateParty(dt);
   updatePlayer(dt);
+  mobileAttackTick();
   updateAutoSkills();
   tickHang();
   npcTick();
@@ -7031,6 +7160,10 @@ function updatePlayer(dt){
   if (keys['s'] || keys['arrowdown']){ dx += 1; dy += 1; wantMove = true; }
   if (keys['a'] || keys['arrowleft']){ dx -= 1; dy += 1; wantMove = true; }
   if (keys['d'] || keys['arrowright']){ dx += 1; dy -= 1; wantMove = true; }
+
+  if (joyActive && Math.hypot(joyVec.x, joyVec.y) > 0.12){   // 虚拟摇杆
+    dx = joyVec.x; dy = joyVec.y; wantMove = true;
+  }
 
   if (wantMove) moveTarget = null;
 
@@ -7118,22 +7251,34 @@ function render(t){
   drawBossZones(camX, camY);
 
   var ncx = isoX(NPC.x, NPC.y) - camX, ncy = isoY(NPC.x, NPC.y) - camY;
-  if (ncx > -140 && ncx < W + 140 && ncy > -140 && ncy < H + 140) drawMerchant(ncx, ncy, t);
+  if (ncx > -140 && ncx < W + 140 && ncy > -140 && ncy < H + 140){
+    drawStallMat(ncx, ncy, 'shop', t); drawMerchant(ncx, ncy, t);
+  }
 
   var kcx = isoX(KEEPER.x, KEEPER.y) - camX, kcy = isoY(KEEPER.x, KEEPER.y) - camY;
-  if (kcx > -140 && kcx < W + 140 && kcy > -140 && kcy < H + 140) drawKeeper(kcx, kcy, t);
+  if (kcx > -140 && kcx < W + 140 && kcy > -140 && kcy < H + 140){
+    drawStallMat(kcx, kcy, 'stash', t); drawKeeper(kcx, kcy, t);
+  }
 
   var scx = isoX(SAVE_NPC.x, SAVE_NPC.y) - camX, scy = isoY(SAVE_NPC.x, SAVE_NPC.y) - camY;
-  if (scx > -140 && scx < W + 140 && scy > -140 && scy < H + 140) drawSaver(scx, scy, t);
+  if (scx > -140 && scx < W + 140 && scy > -140 && scy < H + 140){
+    drawStallMat(scx, scy, 'save', t); drawSaver(scx, scy, t);
+  }
 
   var ecx = isoX(EXCH_NPC.x, EXCH_NPC.y) - camX, ecy = isoY(EXCH_NPC.x, EXCH_NPC.y) - camY;
-  if (ecx > -140 && ecx < W + 140 && ecy > -140 && ecy < H + 140) drawExchanger(ecx, ecy, t);
+  if (ecx > -140 && ecx < W + 140 && ecy > -140 && ecy < H + 140){
+    drawStallMat(ecx, ecy, 'exch', t); drawExchanger(ecx, ecy, t);
+  }
 
   var tcx = isoX(TEAM_NPC.x, TEAM_NPC.y) - camX, tcy = isoY(TEAM_NPC.x, TEAM_NPC.y) - camY;
-  if (tcx > -140 && tcx < W + 140 && tcy > -140 && tcy < H + 140) drawTeamNpc(tcx, tcy, t);
+  if (tcx > -140 && tcx < W + 140 && tcy > -140 && tcy < H + 140){
+    drawStallMat(tcx, tcy, 'team', t); drawTeamNpc(tcx, tcy, t);
+  }
 
   var wcx = isoX(WARDROBE_NPC.x, WARDROBE_NPC.y) - camX, wcy = isoY(WARDROBE_NPC.x, WARDROBE_NPC.y) - camY;
-  if (wcx > -140 && wcx < W + 140 && wcy > -140 && wcy < H + 140) drawWardrobeNpc(wcx, wcy, t);
+  if (wcx > -140 && wcx < W + 140 && wcy > -140 && wcy < H + 140){
+    drawStallMat(wcx, wcy, 'wardrobe', t); drawWardrobeNpc(wcx, wcy, t);
+  }
 
   for (var cli = 0; cli < collectItems.length; cli++){
     var cit = collectItems[cli];
