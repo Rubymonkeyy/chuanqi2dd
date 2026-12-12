@@ -378,7 +378,7 @@ border:1px solid #6a5520;border-radius:4px;outline:none;text-align:center;letter
   background:rgba(10,8,6,.74);border:1px solid rgba(200,166,94,.45);
   box-shadow:0 10px 26px rgba(0,0,0,.55)}
 #miniWrap canvas{display:block;width:160px;height:160px;border-radius:3px;image-rendering:pixelated}
-#miniWrap.tr{right:16px;top:160px}
+#miniWrap.tr{right:16px;top:200px}
 #miniWrap.tl{left:16px;top:160px}
 #miniWrap.br{right:16px;bottom:140px}
 #miniWrap.bl{left:16px;bottom:140px}
@@ -793,7 +793,6 @@ body.touch #colBtn{top:248px}
 <button class="ui" id="bagBtn">装备栏 · E</button>
 <button class="ui" id="hangBtn">挂机 · H</button>
 <button class="ui" id="townBtn">回城石 · R</button>
-<button class="ui" id="lotteryBtn">抽奖 · 物质</button>
 <button class="ui" id="colBtn">收藏 0/20 · C</button>
 
 <button id="atkBtn">⚔</button>
@@ -832,7 +831,7 @@ body.touch #colBtn{top:248px}
   </div>
 </div>
 <div id="buffBar"></div>
-<div class="ui" id="hint">WASD 移动　·　点怪攻击　·　F9 背包　·　F10 人物　·　H 挂机　·　R 回城石　·　F/G 药水　·　安全屋自动回满　·　传送阵换图　·　K 音乐 N 音效　·　⚙ 设置里可调音量/缩放/亮度</div>
+<div class="ui" id="hint">WASD 移动　·　点怪攻击　·　F9 背包　·　F10 人物　·　H 挂机　·　R 回城石　·　F/G 药水　·　安全屋自动回满　·　传送阵换图　·　T 天赋 K 音乐 N 音效　·　⚙ 设置里可调音量/缩放/亮度</div>
 <div class="ui" id="coord">比奇省 0,0</div>
 <div class="ui" id="fps"></div>
 
@@ -882,7 +881,7 @@ body.touch #colBtn{top:248px}
 <div id="toast"></div>
 
 <div id="npcPanel">
-  <div class="ph"><span>⚒ 商人 · 买卖与修理</span><span id="closeNpc">×</span></div>
+  <div class="ph"><span id="npcTitle">⚒ 商人 · 买卖与修理</span><span id="closeNpc">×</span></div>
   <div class="npcBody">
     <div class="npcCol">
       <div class="colTitle">出售 · 本图货品 <em id="shopLv"></em></div>
@@ -908,13 +907,14 @@ body.touch #colBtn{top:248px}
       <i class="lotPoint"></i></div>
     <div class="lotInfo">
       <div class="lotMatter">我的物质：<b id="lotMatter">0</b> 个</div>
-      <div class="lotTip">10 个物质抽 1 次。<br>
-        奖池：<b style="color:#6fd06f">精良</b>、<b style="color:#5aa8ff">稀有</b>、
-        <b style="color:#c07bff">史诗</b>、<b style="color:#ffd23f">传奇</b>、
-        <b style="color:#ff9f43">神话</b>、<b style="color:#ff4a4a">不朽</b>装备，<br>
-        10 格扇区：绿×2 蓝×2 紫×2 金×2 橙×1 红×1。等级取当前地图等级段。<br>
-        最高档<b style="color:#ff5ad8">逆天</b>只从 BOSS 出。<br>
-        物质来源：BOSS 必掉 1 个，稀有/精英怪 5% 掉 1 个。</div>
+      <div class="lotTip">10 个物质抽 1 次，扇区大小 = 中奖概率。<br>
+        奖池：<b style="color:#7fd8ff">物质 +5</b>（23.3%）、<b style="color:#6fd06f">精良装</b>（18.7%）、
+        <b style="color:#3fa9ff">物质 +10</b>（15.2%）、<br>
+        <b style="color:#5aa8ff">稀有装</b>（14%）、<b style="color:#c07bff">史诗装</b>（9.3%）、
+        <b style="color:#ff9f43">神话装</b>（7%）、<b style="color:#ffd23f">传奇装</b>（5.8%）、<br>
+        <b style="color:#ff5ad8">逆天装</b>（3.5%）、<b style="color:#ffd54a">随机技能书</b>（2.33%）、
+        <b style="color:#ff8a6a">随机神器</b>（0.82%）。<br>
+        装备等级取当前地图等级段；越稀有的扇区越窄。</div>
       <div id="lotResult" class="lotRes"></div>
       <button class="nbtn danger" id="lotSpin">抽 奖（10 物质）</button>
     </div>
@@ -1775,7 +1775,7 @@ var obelisks = [];
 var OB_COUNT = 2;        // 同屏最多 2 座
 var OB_CHARGE = 10;      // 站塔内 10 秒触发
 var OB_CD = 300;         // 用完后 5 分钟随机位置复活
-var OB_R = 1.15;         // 站入半径（格）
+var OB_R = 3.0;          // 站进这个范围（格）就累计进度
 function obRandPos(){
   for (var t2 = 0; t2 < 400; t2++){
     var x = ri(5, MAPW - 6), y = ri(5, MAPH - 6);
@@ -1840,6 +1840,24 @@ function drawObelisks(camX2, camY2, tm){
     var col = live ? '#b58bff' : '#5a5a68';
     var h = 58;
     ctx.save();
+    // 范围圈：站进圈里就累计进度（等距投影，用折线近似世界圆）
+    if (live){
+      ctx.beginPath();
+      for (var ra = 0; ra <= 28; ra++){
+        var aa = ra / 28 * Math.PI * 2;
+        var wx2 = ob.x + Math.cos(aa) * OB_R, wy2 = ob.y + Math.sin(aa) * OB_R;
+        var sx2 = isoX(wx2, wy2) - camX2, sy2 = isoY(wx2, wy2) - camY2;
+        if (ra === 0) ctx.moveTo(sx2, sy2); else ctx.lineTo(sx2, sy2);
+      }
+      ctx.closePath();
+      ctx.fillStyle = hexA(col, 0.10 + pulse * 0.06);
+      ctx.fill();
+      ctx.strokeStyle = hexA(col, 0.45 + pulse * 0.25);
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.fillStyle = 'rgba(0,0,0,.35)';
     ctx.beginPath(); ctx.ellipse(gx, gy + 3, 19, 9, 0, 0, Math.PI * 2); ctx.fill();
     if (live){
@@ -1884,9 +1902,9 @@ function drawObelisks(camX2, camY2, tm){
         ctx.font = 'bold 11px "Microsoft YaHei",sans-serif';
         ctx.textAlign = 'center';
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)';
-        ctx.strokeText('方尖塔 · 站 10 秒', gx, gy - h - 46);
+        ctx.strokeText('方尖塔 · 站进紫圈 10 秒', gx, gy - h - 46);
         ctx.fillStyle = '#e4d2ff';
-        ctx.fillText('方尖塔 · 站 10 秒', gx, gy - h - 46);
+        ctx.fillText('方尖塔 · 站进紫圈 10 秒', gx, gy - h - 46);
       }
       if (ob.ch > 0){
         var p2 = Math.min(1, ob.ch / OB_CHARGE);
@@ -2136,7 +2154,7 @@ function isSafe(x, y){
 }
 function genMap(){
   map = []; props = []; propMap = {};
-  if (towerMode){ FEAT = null; genTowerMap(); genObelisks(); return; }
+  if (towerMode){ FEAT = null; genTowerMap(); obelisks = []; return; }   // 通天塔不刷方尖塔
   for (var y = 0; y < MAPH; y++){
     var row = [];
     for (var x = 0; x < MAPW; x++){
@@ -2822,10 +2840,13 @@ function artNoCd(sk){
 }
 function skMul(sk){
   if (!sk || !sk["mul"]) return 0;
-  return sk["mul"] * (artNoCd(sk) ? 0.5 : 1);        // 戴上对应戒指 → 伤害减半
+  var tm = 1 + talSkillDmg(sk.id) / 100;           // 天赋：技能伤害加成
+  return sk["mul"] * (artNoCd(sk) ? 0.5 : 1) * tm;  // 戴上对应戒指 → 伤害减半
 }
 function skillCd(sk){
-  return artNoCd(sk) ? 0 : sk.cd;                  // 戴上对应戒指 → 无冷却
+  if (artNoCd(sk)) return 0;                       // 戴上对应戒指 → 无冷却
+  var cut = talSkillCd(sk.id);
+  return Math.max(0.4, sk.cd * (1 - cut / 100));   // 天赋：冷却缩减（最多 60%）
 }
 /* 幸运戒指：所有怪物掉落概率翻倍（封顶 100%） */
 function lucky(p){
@@ -3160,6 +3181,296 @@ function drawItemIcon(cv, kind, col, dim){
   }
   g.restore();
 }
+
+/* ================= 天赋树（v109）：每职业一棵，每 10 级 1 点 ================= */
+var TAL_REQ = [0, 0, 4, 8, 12, 16];        // 第 N 层需要的已投入点数
+var TAL_DEF = {
+  warrior: [
+    ['w1', 1, 3, '剑术精通', '⚔', { dmgAll: 6 }],
+    ['w2', 1, 3, '铁躯', '🛡', { hpPct: 6 }],
+    ['w3', 2, 3, '烈火专精', '🔥', { skDmg: { lie: 14 } }],
+    ['w4', 2, 2, '战意', '⏱', { cdAll: 6 }],
+    ['w5', 3, 3, '旋风专精', '🌀', { skDmg: { xuan: 16 } }],
+    ['w6', 3, 3, '剑气纵横', '☀', { skDmg: { zhu: 14, kai: 10 } }],
+    ['w7', 4, 3, '致命一击', '💥', { crit: 4 }],
+    ['w8', 4, 2, '疾风步', '💨', { movePct: 8 }],
+    ['w9', 5, 3, '不败战魂', '👑', { skDmg: { ultwar: 20 } }],
+    ['w10', 5, 3, '血战', '🩸', { atkSpeed: 5 }]
+  ],
+  mage: [
+    ['m1', 1, 3, '元素精通', '🔮', { dmgAll: 6 }],
+    ['m2', 1, 3, '灵泉', '💧', { mpAll: 8 }],
+    ['m3', 2, 3, '火球专精', '🔥', { skDmg: { huo: 15 } }],
+    ['m4', 2, 2, '施法专注', '⏱', { castAll: 8 }],
+    ['m5', 3, 3, '冰霜专精', '❄', { skDmg: { bing: 14, han: 12 } }],
+    ['m6', 3, 3, '流星精研', '☄', { skDmg: { liu: 18 } }],
+    ['m7', 4, 3, '法术暴击', '💥', { crit: 4 }],
+    ['m8', 4, 2, '深渊学识', '📘', { mpPct: 10 }],
+    ['m9', 5, 3, '元素之怒', '👑', { skDmg: { ultmag: 20 } }],
+    ['m10', 5, 3, '咒速', '⚡', { castSpeed: 6 }]
+  ],
+  taoist: [
+    ['t1', 1, 3, '御兽精通', '🐾', { dmgAll: 5 }],
+    ['t2', 1, 3, '道体', '🛡', { hpPct: 6 }],
+    ['t3', 2, 3, '符箓精研', '🎴', { skDmg: { fu: 18 } }],
+    ['t4', 2, 2, '静心', '⏱', { cdAll: 6 }],
+    ['t5', 3, 3, '召唤强化', '💀', { skDmg: { zhao: 10, gu: 10, yue: 10, bai: 10 } }],
+    ['t6', 3, 3, '飓风精研', '🌪', { skDmg: { ju: 16 } }],
+    ['t7', 4, 3, '生生不息', '🌿', { regenPct: 10 }],
+    ['t8', 4, 2, '灵识', '💥', { crit: 4 }],
+    ['t9', 5, 3, '道法自然', '☯', { skDmg: { ulttao: 20 } }],
+    ['t10', 5, 3, '死亡凝视', '👁', { skDmg: { si: 18, shix: 12 } }]
+  ],
+  rogue: [
+    ['r1', 1, 3, '匕首精通', '🗡', { dmgAll: 6 }],
+    ['r2', 1, 3, '敏捷身法', '💨', { movePct: 6 }],
+    ['r3', 2, 3, '刀扇精研', '🔪', { skDmg: { fan: 16 } }],
+    ['r4', 2, 2, '迅捷', '⏱', { cdAll: 7 }],
+    ['r5', 3, 3, '刺杀专精', '🎯', { skDmg: { stab: 16, bp: 10 } }],
+    ['r6', 3, 3, '剧毒精研', '☠', { skDmg: { toxin: 18, rip: 10 } }],
+    ['r7', 4, 3, '致命暴击', '💥', { crit: 5 }],
+    ['r8', 4, 2, '血之饥渴', '🩸', { lifeSteal: 2 }],
+    ['r9', 5, 3, '暗影疾风', '👑', { skDmg: { ultrog: 20 } }],
+    ['r10', 5, 3, '影袭精研', '👤', { skDmg: { shadow: 18, blood: 10 } }]
+  ],
+  warlock: [
+    ['k1', 1, 3, '暗影精通', '🌑', { dmgAll: 6 }],
+    ['k2', 1, 3, '深渊馈赠', '💧', { mpAll: 8 }],
+    ['k3', 2, 3, '暗影箭精研', '🏹', { skDmg: { sb: 16 } }],
+    ['k4', 2, 2, '邪能加速', '⏱', { cdAll: 6 }],
+    ['k5', 3, 3, '地狱火精研', '🔥', { skDmg: { hell: 18 } }],
+    ['k6', 3, 3, '腐蚀精研', '🟣', { skDmg: { corr: 16, seed: 12 } }],
+    ['k7', 4, 3, '虚空暴击', '💥', { crit: 4 }],
+    ['k8', 4, 2, '灵魂汲取', '🩸', { lifeSteal: 2 }],
+    ['k9', 5, 3, '深渊主宰', '👑', { skDmg: { ultwlk: 20 } }],
+    ['k10', 5, 3, '灵魂之火精研', '👁', { skDmg: { soul: 16, drainl: 10 } }]
+  ],
+  hunter: [
+    ['h1', 1, 3, '弓术精通', '🏹', { dmgAll: 6 }],
+    ['h2', 1, 3, '猎手本能', '💨', { movePct: 6 }],
+    ['h3', 2, 3, '瞄准精研', '🎯', { skDmg: { aims: 16 } }],
+    ['h4', 2, 2, '速射', '⏱', { cdAll: 6 }],
+    ['h5', 3, 3, '箭雨精研', '🌧', { skDmg: { rain: 18 } }],
+    ['h6', 3, 3, '多重射击', '🎯', { skDmg: { multi: 14, arw: 10 } }],
+    ['h7', 4, 3, '精准暴击', '💥', { crit: 5 }],
+    ['h8', 4, 2, '鹰眼', '👁', { atkSpeed: 5 }],
+    ['h9', 5, 3, '猎神之眼', '👑', { skDmg: { ulthun: 20 } }],
+    ['h10', 5, 3, '狂野精研', '🔥', { skDmg: { rage: 14, wolf: 10 } }]
+  ],
+  paladin: [
+    ['p1', 1, 3, '圣光精通', '✨', { dmgAll: 6 }],
+    ['p2', 1, 3, '铁壁', '🛡', { pdef: 30 }],
+    ['p3', 2, 3, '十字军精研', '✝', { skDmg: { crus: 16 } }],
+    ['p4', 2, 2, '虔诚', '⏱', { cdAll: 6 }],
+    ['p5', 3, 3, '复仇之盾精研', '🛡', { skDmg: { avsh: 16 } }],
+    ['p6', 3, 3, '复仇之怒', '🔥', { skDmg: { wrath: 14, seal: 10 } }],
+    ['p7', 4, 3, '圣体', '❤', { hpPct: 8 }],
+    ['p8', 4, 2, '审判', '💥', { crit: 4 }],
+    ['p9', 5, 3, '圣光加冕', '👑', { skDmg: { ultpal: 20 } }],
+    ['p10', 5, 3, '圣愈', '🌿', { regenPct: 10 }]
+  ]
+};
+var talents = {};           // 节点 id -> 已投入等级
+var TAL_A = null;           // 汇总缓存
+var talOpen = false;
+function talTree(){
+  var d = TAL_DEF[classKey];
+  if (!d) return [];
+  var out = [];
+  for (var i = 0; i < d.length; i++){
+    var a = d[i];
+    out.push({ id: a[0], tier: a[1], max: a[2], name: a[3], icon: a[4], eff: a[5], req: TAL_REQ[a[1]] || 0 });
+  }
+  return out;
+}
+function talNode(id){
+  var tr = talTree();
+  for (var i = 0; i < tr.length; i++) if (tr[i].id === id) return tr[i];
+  return null;
+}
+function talRank(id){ return talents[id] || 0; }
+function talSpent(){
+  var n = 0;
+  for (var k in talents) if (talents.hasOwnProperty(k)) n += talents[k] || 0;
+  return n;
+}
+function talTotal(){ return Math.floor((player.level || 1) / 10); }
+function talFree(){ return Math.max(0, talTotal() - talSpent()); }
+function talAgg(){
+  var o = { dmgAll: 0, cdAll: 0, mpAll: 0, castAll: 0, hpPct: 0, mpPct: 0, atkPct: 0, magPct: 0,
+            crit: 0, movePct: 0, atkSpeed: 0, castSpeed: 0, lifeSteal: 0, pdef: 0, mdef: 0,
+            regenPct: 0, skDmg: {}, skCd: {} };
+  var tr = talTree();
+  for (var i = 0; i < tr.length; i++){
+    var nd = tr[i], r = talents[nd.id] || 0;
+    if (!r) continue;
+    for (var k in nd.eff){
+      if (k === 'skDmg' || k === 'skCd'){
+        for (var sid in nd.eff[k]) o[k][sid] = (o[k][sid] || 0) + nd.eff[k][sid] * r;
+      } else {
+        o[k] = (o[k] || 0) + nd.eff[k] * r;
+      }
+    }
+  }
+  return o;
+}
+function talRefresh(){ TAL_A = talAgg(); return TAL_A; }
+function talCur(){ return TAL_A || talRefresh(); }
+function talSkillDmg(skId){
+  var ta = talCur();
+  return ta.dmgAll + (ta.skDmg[skId] || 0);
+}
+function talSkillCd(skId){
+  var ta = talCur();
+  return Math.min(60, ta.cdAll + (ta.skCd[skId] || 0));
+}
+var TAL_KEYS = { dmgAll: '全技能伤害', cdAll: '全技能冷却', mpAll: '技能耗蓝', castAll: '施法时间',
+  hpPct: '生命上限', mpPct: '魔法上限', atkPct: '攻击力', magPct: '魔法力', crit: '暴击率',
+  movePct: '移动速度', atkSpeed: '攻击速度', castSpeed: '施法速度', lifeSteal: '吸血',
+  pdef: '防御', mdef: '魔防', regenPct: '回血回蓝' };
+var TAL_NEG = { cdAll: 1, mpAll: 1, castAll: 1 };
+function talDesc(nd){
+  var out = [], k;
+  for (k in nd.eff){
+    if (k === 'skDmg' || k === 'skCd'){
+      for (var sid in nd.eff[k]){
+        var sk = SKILL_LIB[sid];
+        out.push((sk ? sk.name : sid) + (k === 'skDmg' ? ' 伤害 +' : ' 冷却 -') + nd.eff[k][sid] + '%');
+      }
+    } else {
+      out.push((TAL_KEYS[k] || k) + (TAL_NEG[k] ? ' -' : ' +') + nd.eff[k] + (k === 'pdef' || k === 'mdef' ? '' : '%'));
+    }
+  }
+  return out.join('　');
+}
+function talSpend(id){
+  var nd = talNode(id);
+  if (!nd){ return; }
+  if (talFree() <= 0){ toast('没有可用天赋点：每 10 级获得 1 点'); return; }
+  if (talRank(id) >= nd.max){ toast(nd.name + ' 已满级'); return; }
+  if (talSpent() < nd.req){ toast('需要先在前几层投入 ' + nd.req + ' 点'); return; }
+  talents[id] = talRank(id) + 1;
+  talRefresh(); recompute();
+  sfx('level');
+  toast('天赋 ' + nd.name + ' → ' + talents[id] + '/' + nd.max, 1600);
+  renderTal();
+  updateHud();
+}
+function talReset(){
+  if (!talSpent()){ toast('还没有投入天赋点'); return; }
+  askConfirm('重置全部天赋？<br>已投入的 <b>' + talSpent() + '</b> 点会全部退回（免费）。', function(){
+    talents = {}; talRefresh(); recompute(); renderTal(); updateHud();
+    toast('天赋已重置，点数已退回', 1800);
+  });
+}
+function ensureTalDom(){
+  if (document.getElementById('talWrap')) return;
+  var css = document.createElement('style');
+  css.textContent =
+    '#talBtn{position:fixed;right:16px;top:156px;z-index:40;pointer-events:auto;cursor:pointer;font-size:12px;' +
+    'padding:8px 13px;border-radius:4px;border:1px solid rgba(200,166,94,.5);background:rgba(22,16,10,.86);' +
+    'color:#e8c67c;letter-spacing:1px;font-family:inherit;backdrop-filter:blur(4px)}' +
+    '#talBtn:hover{background:rgba(40,30,16,.95)}' +
+    '#talBtn b{color:#ffd479}' +
+    '#talWrap{position:fixed;inset:0;z-index:69;display:none;align-items:center;justify-content:center;' +
+    'background:rgba(3,6,10,.86);padding:10px}' +
+    '#talWrap.on{display:flex}' +
+    '.talCard{width:min(860px,98vw);max-height:92vh;display:flex;flex-direction:column;' +
+    'background:linear-gradient(180deg,#141a24,#0a0e14);border:1px solid #4a6a8a;border-radius:12px;' +
+    'box-shadow:0 0 34px rgba(120,170,255,.14);color:#e6eef8;font-family:"Microsoft YaHei",sans-serif}' +
+    '.talHead{padding:12px 16px 8px;border-bottom:1px solid #24344a}' +
+    '.talTitle{font-size:18px;font-weight:700;letter-spacing:3px;color:#ffd479;text-align:center}' +
+    '.talSub{font-size:12px;color:#9fb6d0;text-align:center;margin-top:6px}' +
+    '.talSub b{color:#ffd479}' +
+    '.talBody{overflow:auto;padding:10px 14px 14px}' +
+    '.talRow{display:flex;gap:10px;align-items:stretch;margin-bottom:10px;padding-top:10px;border-top:1px dashed rgba(120,160,220,.18)}' +
+    '.talRow:first-child{border-top:0;padding-top:0}' +
+    '.talTier{flex:0 0 74px;font-size:11px;color:#8fa6c0;display:flex;flex-direction:column;justify-content:center;' +
+    'letter-spacing:1px;line-height:1.6}' +
+    '.talTier span{color:#ffd479}' +
+    '.talNodes{display:flex;gap:10px;flex-wrap:wrap;flex:1}' +
+    '.talNode{width:176px;background:rgba(255,255,255,.035);border:1px solid #2f4460;border-radius:8px;padding:8px 9px;' +
+    'display:flex;flex-direction:column;gap:4px;position:relative}' +
+    '.talNode.maxed{border-color:#ffd479;background:rgba(255,212,121,.08)}' +
+    '.talNode.locked{opacity:.42}' +
+    '.talNode .tn{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#dce8f8}' +
+    '.talNode .tn i{font-style:normal;font-size:15px}' +
+    '.talNode .trk{font-size:11px;color:#9fb6d0;margin-left:auto}' +
+    '.talNode.maxed .trk{color:#ffd479}' +
+    '.talNode .td{font-size:11px;line-height:1.55;color:#a8c0d8}' +
+    '.talNode button{margin-top:2px;font-size:12px;padding:4px 0;border-radius:5px;cursor:pointer;' +
+    'border:1px solid #4a7aae;background:rgba(60,110,170,.25);color:#cfe4ff;font-family:inherit}' +
+    '.talNode button:hover{background:rgba(80,140,210,.4)}' +
+    '.talNode button:disabled{opacity:.4;cursor:not-allowed}' +
+    '.talFoot{padding:9px;display:flex;gap:10px;justify-content:center;border-top:1px solid #24344a}' +
+    '.talFoot button{font-size:12.5px;padding:7px 20px;border-radius:6px;cursor:pointer;font-family:inherit;' +
+    'border:1px solid #4a7aae;background:rgba(60,110,170,.22);color:#cfe4ff}' +
+    '.talFoot button:hover{background:rgba(80,140,210,.36)}' +
+    '.talFoot button.danger{border-color:#a85a5a;color:#ffb0b0;background:rgba(120,40,40,.22)}' +
+    'body.touch #talBtn{right:10px;top:278px;font-size:10.5px;padding:5px 9px;border-radius:4px}' +
+    '@media (orientation:landscape){body.touch #talBtn{top:240px}}';
+  document.head.appendChild(css);
+  var wrap = document.createElement('div');
+  wrap.id = 'talWrap';
+  wrap.innerHTML = '<div class="talCard"><div class="talHead"><div class="talTitle" id="talTitle">天赋树</div>' +
+    '<div class="talSub" id="talSub"></div></div><div class="talBody" id="talBody"></div>' +
+    '<div class="talFoot"><button id="talResetBtn">重置天赋</button><button id="talCloseBtn">关闭 · T</button></div></div>';
+  document.body.appendChild(wrap);
+  var btn = document.createElement('button');
+  btn.id = 'talBtn'; btn.className = 'ui'; btn.textContent = '天赋 · T';
+  document.body.appendChild(btn);
+  btn.addEventListener('click', function(){ if (started) toggleTal(); });
+  document.getElementById('talCloseBtn').addEventListener('click', closeTal);
+  document.getElementById('talResetBtn').addEventListener('click', talReset);
+  wrap.addEventListener('click', function(e){ if (e.target === wrap) closeTal(); });
+  document.getElementById('talBody').addEventListener('click', function(e){
+    var b = e.target;
+    if (b && b.getAttribute && b.getAttribute('data-tal')) talSpend(b.getAttribute('data-tal'));
+  });
+}
+function openTal(){
+  ensureTalDom();
+  talOpen = true;
+  document.getElementById('talWrap').classList.add('on');
+  renderTal();
+}
+function closeTal(){
+  talOpen = false;
+  var w = document.getElementById('talWrap');
+  if (w) w.classList.remove('on');
+}
+function toggleTal(){ if (talOpen) closeTal(); else openTal(); }
+function renderTal(){
+  ensureTalDom();
+  var cls = CLS();
+  document.getElementById('talTitle').textContent = '天赋树 · ' + cls.name;
+  var free = talFree(), tot = talTotal();
+  document.getElementById('talSub').innerHTML = '可用天赋点 <b>' + free + '</b> / 共 ' + tot +
+    '（每 10 级 1 点）　已投入 ' + talSpent() +
+    '　·　点击节点下方按钮加点，可随时免费重置';
+  var tr = talTree(), html = '', tiers = [1, 2, 3, 4, 5];
+  for (var ti = 0; ti < tiers.length; ti++){
+    var lv = tiers[ti];
+    html += '<div class="talRow"><div class="talTier">第 ' + lv + ' 层<br><span>需 ' + TAL_REQ[lv] + ' 点</span></div><div class="talNodes">';
+    for (var i = 0; i < tr.length; i++){
+      var nd = tr[i];
+      if (nd.tier !== lv) continue;
+      var r = talRank(nd.id);
+      var locked = talSpent() < nd.req;
+      var maxed = r >= nd.max;
+      var cls2 = 'talNode' + (maxed ? ' maxed' : '') + (locked ? ' locked' : '');
+      html += '<div class="' + cls2 + '"><div class="tn"><i>' + nd.icon + '</i>' + nd.name +
+        '<span class="trk">' + r + '/' + nd.max + '</span></div><div class="td">' + talDesc(nd) + '</div>' +
+        '<button data-tal="' + nd.id + '"' + ((maxed || locked || free <= 0) ? ' disabled' : '') + '>' +
+        (maxed ? '已满级' : (locked ? '未解锁' : '加点 +1')) + '</button></div>';
+    }
+    html += '</div></div>';
+  }
+  document.getElementById('talBody').innerHTML = html;
+  var btn = document.getElementById('talBtn');
+  if (btn) btn.innerHTML = '天赋 <b>' + free + '</b> · T';
+}
+
 function recompute(){
   var s = { moveSpeed: 0, atkSpeed: 0, castSpeed: 0, atkDamage: 0, magicDamage: 0,
             crit: 0, lifeSteal: 0, manaSteal: 0, hpRegen: 0, mpRegen: 0,
@@ -3174,6 +3485,19 @@ function recompute(){
     var bk = buffs[bf2].key;
     s[bk] = (s[bk] || 0) + buffs[bf2].val;
   }
+  // 天赋加成
+  var TA = talRefresh();
+  s.atk += baseAtk() * (TA.atkPct || 0) / 100;
+  s.mag += (CLS().mag + (player.level - 1) * CLS().magG) * (TA.magPct || 0) / 100;
+  s.pdef += (TA.pdef || 0);
+  s.mdef += (TA.mdef || 0);
+  s.crit = (s.crit || 0) + (TA.crit || 0);
+  s.moveSpeed += (TA.movePct || 0);
+  s.atkSpeed += (TA.atkSpeed || 0);
+  s.castSpeed += (TA.castSpeed || 0);
+  s.lifeSteal = (s.lifeSteal || 0) + (TA.lifeSteal || 0);
+  s.hpRegen = (s.hpRegen || 0) * (1 + (TA.regenPct || 0) / 100);
+  s.mpRegen = (s.mpRegen || 0) * (1 + (TA.regenPct || 0) / 100);
   s.moveSpeed = Math.min(s.moveSpeed, CAP_MOVE);
   ['atkSpeed', 'castSpeed', 'atkDamage', 'magicDamage'].forEach(function(k){
     s[k] = Math.min(s[k], CAP_OTHER);
@@ -3209,8 +3533,10 @@ function recompute(){
   if (player.baseMp === undefined) player.baseMp = player.maxMp;
   var cbh = collectBonus();
   player.maxHp = Math.max(1, Math.round((player.baseHp + (s.hp || 0)) * (1 + (cbh.hpPct || 0) / 100) *
-                                       (1 + ((wset ? wset.hpPct : 0) / 100))));
-  player.maxMp = Math.max(1, Math.round((player.baseMp + (s.mp || 0)) * (1 + (cbh.mpPct || 0) / 100)));
+                                       (1 + ((wset ? wset.hpPct : 0) / 100)) *
+                                       (1 + (TA.hpPct || 0) / 100)));
+  player.maxMp = Math.max(1, Math.round((player.baseMp + (s.mp || 0)) * (1 + (cbh.mpPct || 0) / 100) *
+                                       (1 + (TA.mpPct || 0) / 100)));
   // 大招：所有属性 +100%，且不受上限约束
   if (ultT > 0){
     for (var uk in stats){
@@ -3394,7 +3720,8 @@ function skillMpCost(sk){
   for (var i = 0; i < mySkills.length; i++){
     if (mySkills[i].id === sk.id){ lv = mySkills[i].lv || 1; break; }
   }
-  return Math.max(1, Math.round(sk.mp * lv));   // 耗蓝 = 技能等级 × 基础耗蓝
+  var cut = Math.min(70, talCur().mpAll || 0);
+  return Math.max(1, Math.round(sk.mp * lv * (1 - cut / 100)));   // 耗蓝 = 技能等级 × 基础耗蓝，天赋可减
 }
 function skillLvMul(id){
   var st = null;
@@ -3559,7 +3886,10 @@ function attrDmgMul(kind){
   return 1 + pct * 0.01;
 }
 function petDmgMul(){ return 1 + Math.floor((stats.mag || 0) / 10) * 0.01; }
-function castTimeOf(sk){ return (sk.cast || 0) / (1 + stats.castSpeed / 100); }
+function castTimeOf(sk){
+  var cut = Math.min(60, talCur().castAll || 0);
+  return (sk.cast || 0) * (1 - cut / 100) / (1 + stats.castSpeed / 100);   // 天赋：施法时间缩短
+}
 function attackInterval(){ return 1.0 / (1 + stats.atkSpeed / 100); }
 
 /* ================= 怪物 ================= */
@@ -4043,6 +4373,7 @@ var groundItems = [];
 var GROUND_LIFE = 120;    // 存在 2 分钟
 var PICK_R = 1.6;         // 站立靠近自动拾取
 var PICK_R_HANG = 3.2;    // 挂机时拾取范围更大
+var LOOT_R_HANG = 18;     // 挂机时主动跑去捡的范围
 function clearGroundItems(silent){
   if (groundItems.length && !silent) toast('切换地图，地上 ' + groundItems.length + ' 件掉落物已消失', 2200);
   groundItems.length = 0;
@@ -4057,6 +4388,29 @@ function dropGround(x, y, it){
     it: it, t: GROUND_LIFE, bob: Math.random() * 6.28, warned: false
   });
   addFx('summon', x, y, 0.35, rarColor(it.rarity));
+}
+function lootSpot(g){
+  if (walkableCell(Math.round(g.x), Math.round(g.y))) return { x: g.x, y: g.y };
+  var best = null, bd = 99;
+  for (var dy = -2; dy <= 2; dy++){
+    for (var dx = -2; dx <= 2; dx++){
+      var cx = Math.round(g.x) + dx, cy = Math.round(g.y) + dy;
+      if (!walkableCell(cx, cy)) continue;
+      var d = Math.hypot(cx - g.x, cy - g.y);
+      if (d < bd){ bd = d; best = { x: cx, y: cy }; }
+    }
+  }
+  return best || { x: g.x, y: g.y };
+}
+function nearestLoot(maxR){
+  var best = null, bd = maxR;
+  for (var i = 0; i < groundItems.length; i++){
+    var g = groundItems[i];
+    if (g.t <= 0) continue;
+    var d = Math.hypot(g.x - px, g.y - py);
+    if (d < bd){ bd = d; best = g; }
+  }
+  return best;
 }
 function updateGroundItems(dt){
   if (!groundItems.length) return;
@@ -4879,12 +5233,15 @@ function killMob(m){
   }
   // 药瓶：只有 BOSS 掉，概率 10%
   if (m.boss && Math.random() < lucky(m.isSuper ? 0.20 : 0.10)){
-    var kd = Math.random() < 0.65 ? 'hp' : 'mp';
-    var bb = makeBottle(kd, true);
-    potLib.push(bb);
-    if (potLib.length > 60) potLib.splice(0, potLib.length - 60);
-    addFloat(m.x, m.y + 0.7, bb.name + '！', '#b6f0c2', 16);
-    toast('★ BOSS 掉落药瓶：' + bb.name + '（已放入药瓶库，点药瓶图标可装上）', 3000);
+    var bb = makeUniqueBottle();
+    if (bb){
+      potLib.push(bb);
+      if (potLib.length > 60) potLib.splice(0, potLib.length - 60);
+      addFloat(m.x, m.y + 0.7, bb.name + '！', '#b6f0c2', 16);
+      toast('★ BOSS 掉落药瓶：' + bb.name + '（已放入药瓶库，点药瓶图标可装上）', 3000);
+    } else {
+      toast('药瓶已经全部集齐，本次不掉药瓶', 2200);
+    }
   }
   // 装备掉落：品质越高掉率越高；BOSS 必掉 1 件，超级 BOSS 概率是 BOSS 两倍（必掉 2 件）
   var chance = m.boss ? (m.isSuper ? 2 : 1)
@@ -4942,6 +5299,7 @@ function killMob(m){
     recompute();
     player.hp = player.maxHp; player.mp = player.maxMp;
     addFloat(px, py, '升级！Lv.' + player.level, '#ffd54a', 18);
+    if (player.level % 10 === 0) toast('★ 天赋点 +1（按 T 打开天赋树）', 2600);
     sfx('level');
   }
   if (player.level >= MAX_LEVEL) player.exp = 0;
@@ -5523,6 +5881,7 @@ window.addEventListener('keydown', function(e){
   if (k === 'f10'){ e.preventDefault(); openPanelTab('char'); }
   if (k === 'm'){ document.getElementById('miniMove').click(); }
   if (k === 'c'){ if (started) toggleCollect(); }
+  if (k === 't'){ e.preventDefault(); if (started) toggleTal(); }
   if (k === 'k'){ toggleMusic(); }
   if (k === 'n'){ toggleSfx(); }
   if (k.indexOf('arrow') === 0 || k === ' ') e.preventDefault();
@@ -5601,7 +5960,8 @@ function npcPoints(){
           { kind:'wardrobe', x: WARDROBE_NPC.x, y: WARDROBE_NPC.y },
           { kind:'forge', x: FORGE_NPC.x, y: FORGE_NPC.y },
           { kind:'reforge', x: REFORGE_NPC.x, y: REFORGE_NPC.y },
-          { kind:'help', x: HELP_NPC.x, y: HELP_NPC.y }];
+          { kind:'help', x: HELP_NPC.x, y: HELP_NPC.y },
+          { kind:'lottery', x: LOT_NPC.x, y: LOT_NPC.y }];
 }
 function npcAt(x, y){
   var L = npcPoints();
@@ -5619,6 +5979,7 @@ function openNpcByKind(kind){
   if (kind === 'forge'){ openForge(); return; }
   if (kind === 'reforge'){ openReforge(); return; }
   if (kind === 'help'){ openGuide(); return; }
+  if (kind === 'lottery'){ openLottery(); return; }
   if (kind === 'tower'){ openTower(); return; }
   if (!storeOpen) openStore(kind);
 }
@@ -6527,6 +6888,31 @@ function makeBottle(kind, withBuff){
   }
   return b;
 }
+function bottleKey(b){ return b ? (b.kind + '|' + (b.buff || '')) : ''; }
+function ownedBottleKeys(){
+  var s = {};
+  for (var i = 0; i < potSlots.length; i++) if (potSlots[i]) s[bottleKey(potSlots[i])] = 1;
+  for (var j = 0; j < potLib.length; j++) if (potLib[j]) s[bottleKey(potLib[j])] = 1;
+  return s;
+}
+// 已经拥有的药瓶不再重复掉落；全部集齐时返回 null
+function makeUniqueBottle(){
+  var owned = ownedBottleKeys();
+  var kinds = ['hp', 'mp'], hp = [], mp = [];
+  for (var ki = 0; ki < kinds.length; ki++){
+    var kd = kinds[ki];
+    for (var i = 0; i < BUFF_STATS.length; i++){
+      var key = BUFF_STATS[i];
+      if ((stats[key] || 0) <= 0) continue;
+      if (owned[kd + '|' + key]) continue;
+      var cand = { kind: kd, buff: key, name: BUFF_PREFIX[key] + (kd === 'hp' ? '血瓶' : '蓝瓶') };
+      (kd === 'hp' ? hp : mp).push(cand);
+    }
+  }
+  var list = (hp.length && (mp.length === 0 || Math.random() < 0.65)) ? hp : (mp.length ? mp : hp);
+  if (!list.length) return null;
+  return list[Math.floor(Math.random() * list.length)];
+}
 function buffValueOf(key){
   var v = 0;
   for (var i = 0; i < buffs.length; i++) if (buffs[i].key === key) v += buffs[i].val;
@@ -6617,7 +7003,7 @@ function renderPotPanel(){
   h += '<div style="margin:10px 0 4px;font-size:11px;letter-spacing:1px;color:#e8c67c">药瓶库（' +
        potLib.length + '）</div>';
   if (!potLib.length){
-    h += '<div style="font-size:11px;opacity:.5;line-height:1.8">空。只有 <b>BOSS</b> 有 <b>10%</b> 概率掉落药瓶。</div>';
+    h += '<div style="font-size:11px;opacity:.5;line-height:1.8">空。只有 <b>BOSS</b> 有 <b>10%</b> 概率掉落药瓶，已拥有的药瓶不会重复掉落。</div>';
   } else {
     for (var k = 0; k < potLib.length; k++){
       var l = potLib[k];
@@ -7787,8 +8173,18 @@ function renderTowerPanel(){
     s += '<div class="tfloor" data-floor="' + opts[i] + '"><b>第 ' + opts[i] + ' 层</b><span>怪物 Lv.' +
          opts[i] + '</span></div>';
   }
+  s += '<div class="tfloor" id="towerShopBtn"><b>塔灵 · 买卖</b><span>补货 / 修理 / 一键售卖（按当前层给货）</span></div>';
   s += '<div class="tfloor leave" data-floor="0"><b>离开通天塔</b><span>返回安全屋</span></div>';
   box.innerHTML = s;
+  var tsb = document.getElementById('towerShopBtn');
+  if (tsb) tsb.addEventListener('click', function(){
+    closeTower();
+    makeStock();
+    openNpc();
+    npcRemote = true;
+    var sb = shopBand();
+    toast('塔灵商店：' + sb.tag + ' 货品 Lv.' + sb.lv0 + '-' + sb.lv1 + '（含修理 / 一键售卖）', 2600);
+  });
   Array.prototype.forEach.call(box.querySelectorAll('[data-floor]'), function(el){
     el.addEventListener('click', function(){
       var f = parseInt(el.getAttribute('data-floor'), 10);
@@ -8462,7 +8858,7 @@ function closeExch(){
 /* ================= 商人 NPC ================= */
 var NPC = { x: 68, y: 73 };              // 商人：左墙 上
 var npcPanelEl = document.getElementById('npcPanel');
-var npcOpen = false, npcCool = 0, npcStock = [];
+var npcOpen = false, npcCool = 0, npcStock = [], npcRemote = false;   // npcRemote：塔灵远程开店，不受离开摊位自动关闭影响
 function drawMerchant(x, y, t){
   ctx.fillStyle = 'rgba(0,0,0,.34)';
   ctx.beginPath(); ctx.ellipse(x, y - 1, 17, 7.4, 0, 0, Math.PI * 2); ctx.fill();
@@ -8510,6 +8906,45 @@ function drawSaver(x, y, t){
   R(x - 8, y - 45, 16, 4, '#c9a227');
   R(x - 8, y - 41, 16, 2, '#8a6a12');
   R(x - 4, y - 37, 2, 2, '#2a1a10'); R(x + 2, y - 37, 2, 2, '#2a1a10');
+}
+function drawLotteryNpc(x, y, t){
+  ctx.fillStyle = 'rgba(0,0,0,.34)';
+  ctx.beginPath(); ctx.ellipse(x, y - 1, 18, 7.6, 0, 0, Math.PI * 2); ctx.fill();
+  // 转盘本体（左侧立盘，缓慢旋转）
+  var cx = x - 27, cy = y - 32, R0 = 17, nS = LOT_SECTORS.length;
+  for (var i = 0; i < nS; i++){
+    var a0 = t * 0.55 + i * Math.PI * 2 / nS, a1 = a0 + Math.PI * 2 / nS;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R0, a0, a1); ctx.closePath();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = RARITY[LOT_SECTORS[i]].color;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#1a1220'; ctx.fill();
+  ctx.strokeStyle = '#e8c67c'; ctx.lineWidth = 1; ctx.stroke();
+  // 指针
+  ctx.beginPath(); ctx.moveTo(cx, cy - R0 - 5); ctx.lineTo(cx + 4, cy - R0 + 3);
+  ctx.lineTo(cx - 4, cy - R0 + 3); ctx.closePath();
+  ctx.fillStyle = '#ffd479'; ctx.fill();
+  // 支架
+  R(cx - 2, cy + R0 - 3, 4, 20, '#6b4a2a');
+  R(cx - 9, y - 8, 18, 3, '#8a5a32');
+  // 主持人：紫袍 + 尖帽
+  R(x - 9, y - 31, 18, 14, '#4a2a6a');
+  R(x - 9, y - 31, 18, 3, '#a86ad8');
+  R(x - 3, y - 27, 6, 10, '#c8a0f0');
+  R(x - 6, y - 41, 12, 11, '#e8c39a');
+  R(x - 8, y - 46, 16, 5, '#3a2050');
+  R(x - 5, y - 51, 10, 5, '#5a2f80');
+  R(x - 4, y - 37, 2, 2, '#2a1a10'); R(x + 2, y - 37, 2, 2, '#2a1a10');
+  // 头顶飘的一枚物质
+  var gp = 0.5 + Math.sin(t * 2.4) * 0.5;
+  ctx.globalAlpha = 0.35 + gp * 0.45;
+  ctx.fillStyle = '#9fd8ff';
+  ctx.beginPath(); ctx.arc(x + 13, y - 48 - gp * 3, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
 }
 function drawTowerNpc(x, y, t){
   ctx.fillStyle = 'rgba(0,0,0,.34)';
@@ -8562,11 +8997,12 @@ var NPC_LABEL = {
   forge:    ['强化师 · 品质强化', '#ffb46a'],
   reforge:  ['洗练师 · 词条洗练', '#d0a8ff'],
   help:     ['游戏说明 · 玩法百科', '#a8e8c0'],
+  lottery:  ['物质大转盘', '#d8b4ff'],
   tower:    ['塔灵', '#bfe8ff']
 };
 /* 每个 NPC 脚下的摊位地垫，让摊位一眼能认出来 */
 var STALL_COL = { shop: '#8a3a2a', stash: '#2f5c63', save: '#7a6428',
-                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52', forge: '#6a3a12', reforge: '#4a2a5a', help: '#1e4a3c' };
+                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52', forge: '#6a3a12', reforge: '#4a2a5a', help: '#1e4a3c', lottery: '#43245e' };
 function drawStallMat(x, y, kind, t){
   var col = STALL_COL[kind] || '#4a3a24';
   ctx.save();
@@ -8875,6 +9311,7 @@ document.addEventListener('keydown', function(e){
   if (e.key === 'Escape' && reforgeOpen) closeReforge();
   if (e.key === 'Escape') closeSettings();
   if (e.key === 'Escape' && guideOpen) closeGuide();
+  if (e.key === 'Escape' && talOpen) closeTal();
 });
 function drawGuideNpc(x, y, t){
   ctx.fillStyle = 'rgba(0,0,0,.34)';
@@ -9006,6 +9443,7 @@ function guideHtml(idx){
       '<tr><td>存档·读档 (88,73)</td><td>10 个存档位；账号登录后可云同步到其他电脑</td></tr>' +
       '<tr><td>物质兑换 (88,78)</td><td>1000 物质换 1 件神器；物质由 BOSS 掉落（BOSS 1~2 个）</td></tr>' +
       '<tr><td>战友招募 (88,83)</td><td>招募队友（最多 3 人），可给队友换装、选技能</td></tr>' +
+      '<tr><td>物质大转盘 (85,88)</td><td>每次 10 物质抽 1 次：物质 +5 / +10、精良~神话装备、随机技能书、随机神器、逆天装备；扇区越大越常见</td></tr>' +
       '<tr><td>衣橱 (68,83)</td><td>换皮肤，自己和队友都能换；每累计击杀 1000 只解锁 1 款</td></tr>' +
       '<tr><td>强化师 (71,69)</td><td>装备品质强化（白→绿→蓝→紫→金→橙→红→粉），词条重掷</td></tr>' +
       '<tr><td>洗练师 (85,69)</td><td>只重掷词条不动品质：条数在 1~该品质上限之间随机，可锁定词条保留。费用 等级×1000 金，每锁 1 条再 +等级×1000</td></tr>' +
@@ -9418,9 +9856,17 @@ function shopPrice(it){
   return lv * (RARITY_PRICE[it.rarity] || 1000);
 }
 function comma(p){ return String(p).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function shopBand(){
+  if (towerMode && towerFloor > 0){
+    return { lv0: Math.max(1, towerFloor - 3), lv1: Math.min(TOWER_MAX, towerFloor + 4),
+             tag: '通天塔 第 ' + towerFloor + ' 层' };
+  }
+  var bb = BIOMES[mapIndex];
+  return { lv0: bb.lv0, lv1: bb.lv1, tag: '本图' };
+}
 function makeStock(){
   npcStock = [];
-  var b = BIOMES[mapIndex], i, k;
+  var b = shopBand(), i, k;
   // 3 件白装（无属性，按等级 *10）
   for (i = 0; i < 3; i++) npcStock.push(makeWhiteItem(ri(b.lv0, b.lv1)));
   // 珍藏：必卖 1 件「不朽以下」的精品（紫 / 金 / 橙）
@@ -9441,7 +9887,8 @@ function ensureStock(){
 function shopHeadText(){
   var left = Math.max(0, Math.ceil((npcStockTime + STOCK_MS - Date.now()) / 1000));
   var mm = Math.floor(left / 60), ss = left % 60;
-  return '本图 Lv.' + BIOMES[mapIndex].lv0 + '-' + BIOMES[mapIndex].lv1 +
+  var sb = shopBand();
+  return sb.tag + ' Lv.' + sb.lv0 + '-' + sb.lv1 +
          '　金币 ' + player.gold + '　补货 ' + mm + ':' + (ss < 10 ? '0' + ss : ss);
 }
 function shopTick(){
@@ -9498,20 +9945,44 @@ function sellPrice(it){
   var mul = SELL_RATE[it.rarity] || 1;
   return lv * 10 * mul;
 }
+// 一键售卖品质勾选：打勾的才卖（不朽 / 逆天默认不勾，防误卖）
+var sellFilter = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 0, 7: 0 };
+function sellFilterOn(r){ return sellFilter[r] !== 0; }
+function sellQty(){
+  var cnt = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (var i = 0; i < bag.length; i++){
+    var it = bag[i];
+    if (it.book || it.slot === 'artifact') continue;
+    cnt[it.rarity || 0]++;
+  }
+  return cnt;
+}
 function sellableItems(){
   var out = [];
   for (var i = 0; i < bag.length; i++){
     if (bag[i].book) continue;
     if (bag[i].slot === 'artifact') continue;   // 神器不参与一键售卖
+    if (!sellFilterOn(bag[i].rarity || 0)) continue;   // 没打勾的品质不卖
     out.push(bag[i]);
   }
   return out;
+}
+function ensureSellCss(){
+  if (document.getElementById('sellCss')) return;
+  var st = document.createElement('style');
+  st.id = 'sellCss';
+  st.textContent = '.qwrap{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 8px}' +
+    '.qchip{cursor:pointer;font-size:11.5px;padding:3px 9px;border:1px solid #555;border-radius:12px;' +
+    'opacity:.42;background:rgba(255,255,255,.03);user-select:none;letter-spacing:.5px}' +
+    '.qchip.on{opacity:1;background:rgba(255,255,255,.1);box-shadow:0 0 8px rgba(255,255,255,.08)}' +
+    '.qchip:hover{opacity:.85}';
+  document.head.appendChild(st);
 }
 function sellAllGear(){
   var list = sellableItems();
   if (!list.length){ toast('背包里没有可卖的装备'); return; }
   var gold = 0;
-  for (var i = 0; i < list.length; i++) gold += sellPrice(list[i]);
+  for (var i = 0; i < list.length; i++){ var p = sellPrice(list[i]); if (isFinite(p)) gold += p; }
   bag = bag.filter(function(it){ return list.indexOf(it) < 0; });
   player.gold += gold;
   toast('卖出 ' + list.length + ' 件装备，+' + comma(gold) + ' 金', 2600);
@@ -9528,11 +9999,13 @@ function openNpc(){
   npcPanelEl.classList.add('on');
 }
 function closeNpc(){
-  npcOpen = false;
+  npcOpen = false; npcRemote = false;
   npcPanelEl.classList.remove('on');
   npcCool = 2.5;
 }
 function renderNpc(){
+  var tt = document.getElementById('npcTitle');
+  if (tt) tt.textContent = (towerMode ? '🗼 塔灵' : '⚒ 商人') + ' · 买卖与修理';
   document.getElementById('shopLv').textContent = shopHeadText();
   var s = '';
   for (var i = 0; i < npcStock.length; i++){
@@ -9577,21 +10050,39 @@ function renderNpc(){
   var fa = document.getElementById('fixAll');
   if (fa) fa.addEventListener('click', repairAll);
 
-  // 一键售卖（全部装备）
+  // 一键售卖：按品质勾选
+  ensureSellCss();
   var wl = sellableItems(), wg = 0;
   for (var wi = 0; wi < wl.length; wi++) wg += sellPrice(wl[wi]);
+  var qcnt = sellQty(), chips = '', qs = [];
+  for (var qi = 0; qi < 8; qi++){
+    var onQ = sellFilterOn(qi), rq = RARITY[qi];
+    chips += '<div class="qchip' + (onQ ? ' on' : '') + '" data-sq="' + qi + '" style="border-color:' +
+             rq.color + ';color:' + (onQ ? rq.color : '#8a94a0') + '">' + rq.name + ' ' + qcnt[qi] + '</div>';
+    if (onQ) qs.push(rq.name);
+  }
   document.getElementById('npcSellAll').innerHTML =
-    '<div class="nrow"><div><b>一键售卖全部装备</b><br><span>背包内装备 ' + wl.length +
-    ' 件（白/绿/蓝/紫/橙全卖）· 预计 +' + comma(wg) + ' 金　技能书与身上穿戴不卖</span></div>' +
-    '<button class="nbtn' + (wl.length ? ' danger' : ' dis') + '" id="sellAllBtn">一键售卖</button></div>';
+    '<div class="nrow" style="display:block"><div><b>一键售卖 · 勾选品质</b><br>' +
+    '<span>点亮的品质才会被卖掉（当前 ' + wl.length + ' 件 · 预计 +' + comma(wg) +
+    ' 金）　技能书与身上穿戴不卖</span></div>' +
+    '<div class="qwrap">' + chips + '</div>' +
+    '<button class="nbtn' + (wl.length ? ' danger' : ' dis') + '" id="sellAllBtn" style="width:100%">一键售卖' +
+    (wl.length ? '（' + wl.length + ' 件）' : '') + '</button></div>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-sq]'), function(el){
+    el.addEventListener('click', function(){
+      var q = parseInt(el.getAttribute('data-sq'), 10);
+      sellFilter[q] = sellFilterOn(q) ? 0 : 1;
+      renderNpc();
+    });
+  });
   var sb = document.getElementById('sellAllBtn');
   if (sb) sb.addEventListener('click', function(){
     var ls = sellableItems();
-    if (!ls.length){ toast('背包里没有可卖的装备'); return; }
+    if (!ls.length){ toast('没有勾选任何可卖的品质，或背包里没有对应装备'); return; }
     var g = 0;
     for (var i2 = 0; i2 < ls.length; i2++) g += sellPrice(ls[i2]);
-    askConfirm('即将卖出背包内 <b>' + ls.length + '</b> 件<b>装备</b>（含绿/蓝/紫/橙品质），共得 <b>' +
-               comma(g) + ' 金</b>。<br>技能书与<b>身上穿戴的装备不会被卖</b>。<br>' +
+    askConfirm('即将卖出背包内 <b>' + ls.length + '</b> 件装备，品质：<b>' + qs.join('、') +
+               '</b>，共得 <b>' + comma(g) + ' 金</b>。<br>技能书与<b>身上穿戴的装备不会被卖</b>。<br>' +
                '卖出的装备<b>无法找回</b>，确定要一键售卖吗？',
                sellAllGear);
   });
@@ -9646,6 +10137,7 @@ document.getElementById('closeNpc').addEventListener('click', closeNpc);
 /* ================= 仓库 + 存档（NPC） ================= */
 var KEEPER = { x: 68, y: 78 }, SAVE_NPC = { x: 88, y: 73 };   // 仓库：左墙 中 / 存档：右墙 上
 var EXCH_NPC = { x: 88, y: 78 };     // 物质兑换使：右墙 中
+var LOT_NPC  = { x: 85, y: 88 };     // 物质大转盘：南墙 右
 var TEAM_NPC = { x: 88, y: 83 };     // 战友招募：右墙 下
 var WARDROBE_NPC = { x: 68, y: 83 }; // 衣橱：左墙 下
 var FORGE_NPC = { x: 71, y: 69 };    // 强化师：北墙 左
@@ -9830,7 +10322,7 @@ function snapshot(auto){
               matter: player.matter || 0,
               maxHp: player.maxHp, maxMp: player.maxMp,
               baseHp: player.baseHp, baseMp: player.baseMp },
-    bag: bag, equipped: equipped, stash: stash, potSlots: potSlots, potLib: potLib,
+    bag: bag, equipped: equipped, stash: stash, potSlots: potSlots, potLib: potLib, talents: talents,
     skills: Object.keys(allSkills).map(function(k){ return allSkills[k]; }),
     bar: mySkills.map(function(x){ return x.id; }), ult: myUlt ? myUlt.id : '',
     passive: myPassive, killCount: killCount,
@@ -9910,6 +10402,7 @@ function loadSlot(i){
   }
   itemSeq = Math.max(itemSeq, __mx + 1);
   for (var __j = 0; __j < __ids.length; __j++) __ids[__j].id = itemSeq++;
+  talents = d.talents || {};
   potSlots = d.potSlots || [null, null];
   if (potSlots.length < 2) potSlots = [potSlots[0] || null, null];
   potLib = d.potLib || [];
@@ -10025,10 +10518,39 @@ function enterFromSave(i){
 
 /* ================= 物质抽奖大转盘 ================= */
 var LOT_COST = 10;
-var LOT_SECTORS = [1, 1, 2, 2, 3, 3, 4, 4, 5, 6];   // 精良 / 稀有 / 史诗 / 传奇 / 神话 / 不朽
+/* 奖池：w = 相对权重，直接决定扇区角度 = 中奖概率；越稀有 w 越小、扇区越窄 */
+var LOT_REWARDS = [
+  { t:'matter', v:5,  w:23.34, name:'物质 +5',  color:'#7fd8ff' },
+  { t:'matter', v:10, w:15.17, name:'物质 +10', color:'#3fa9ff' },
+  { t:'gear',   r:1,  w:18.67, name:'精良装',   color:'#6fd06f' },
+  { t:'gear',   r:2,  w:14.00, name:'稀有装',   color:'#5aa8ff' },
+  { t:'gear',   r:3,  w:9.33,  name:'史诗装',   color:'#c07bff' },
+  { t:'gear',   r:4,  w:5.83,  name:'传奇装',   color:'#ffd23f' },
+  { t:'gear',   r:5,  w:7.00,  name:'神话装',   color:'#ff9f43' },
+  { t:'book',          w:2.33, name:'技能书',   color:'#ffd54a' },
+  { t:'art',           w:0.82, name:'神器',     color:'#ff8a6a' },
+  { t:'gear',   r:7,  w:3.50,  name:'逆天装',   color:'#ff5ad8' }
+];
+var LOT_ANG = (function(){
+  var sum = 0, i;
+  for (i = 0; i < LOT_REWARDS.length; i++) sum += LOT_REWARDS[i].w;
+  var acc = 0, out = [];
+  for (i = 0; i < LOT_REWARDS.length; i++){
+    out.push({ a0: acc / sum * Math.PI * 2, a1: (acc + LOT_REWARDS[i].w) / sum * Math.PI * 2 });
+    acc += LOT_REWARDS[i].w;
+  }
+  return out;
+})();
+function lotPickIdx(){
+  var sum = 0, i;
+  for (i = 0; i < LOT_REWARDS.length; i++) sum += LOT_REWARDS[i].w;
+  var r = Math.random() * sum;
+  for (i = 0; i < LOT_REWARDS.length; i++){ r -= LOT_REWARDS[i].w; if (r <= 0) return i; }
+  return LOT_REWARDS.length - 1;
+}
 var lotPanelEl = document.getElementById('lotteryPanel');
 var lotCanvas = null, lotCtx = null;
-var lotSpinning = false, lotAngle = -Math.PI / 2;
+var lotSpinning = false, lotAngle = -Math.PI / 2, lotOpen = false;
 function ensureLotCanvas(){
   if (!lotCanvas){
     lotCanvas = document.getElementById('lotWheel');
@@ -10040,26 +10562,33 @@ function drawWheel(){
   if (!lotCtx) return;
   var w = lotCanvas.width, h = lotCanvas.height, cx = w / 2, cy = h / 2, R0 = w / 2 - 8;
   lotCtx.clearRect(0, 0, w, h);
-  var nS = LOT_SECTORS.length, step = Math.PI * 2 / nS;
+  var nS = LOT_REWARDS.length;
   for (var i = 0; i < nS; i++){
-    var a0 = lotAngle + i * step, a1 = a0 + step;
-    var col = RARITY[LOT_SECTORS[i]].color;
+    var rw = LOT_REWARDS[i];
+    var a0 = lotAngle + LOT_ANG[i].a0, a1 = lotAngle + LOT_ANG[i].a1;
+    var sweep = a1 - a0;
     lotCtx.beginPath();
     lotCtx.moveTo(cx, cy);
     lotCtx.arc(cx, cy, R0, a0, a1);
     lotCtx.closePath();
     lotCtx.fillStyle = (i % 2 === 0) ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.035)';
     lotCtx.fill();
-    lotCtx.strokeStyle = col;
-    lotCtx.lineWidth = 2;
+    lotCtx.strokeStyle = rw.color;
+    lotCtx.lineWidth = 1.6;
     lotCtx.stroke();
     lotCtx.save();
     lotCtx.translate(cx, cy);
-    lotCtx.rotate(a0 + step / 2);
-    lotCtx.fillStyle = col;
-    lotCtx.font = 'bold 12px "Microsoft YaHei",sans-serif';
-    lotCtx.textAlign = 'center';
-    lotCtx.fillText(RARITY[LOT_SECTORS[i]].name, R0 * 0.66, 4);
+    lotCtx.rotate(a0 + sweep / 2);
+    if (sweep > 0.15){
+      lotCtx.fillStyle = rw.color;
+      lotCtx.font = 'bold ' + (sweep > 0.45 ? 11.5 : 9.5) + 'px "Microsoft YaHei",sans-serif';
+      lotCtx.textAlign = 'center';
+      lotCtx.fillText(rw.name, R0 * 0.58, 3.5);
+    } else {
+      // 极窄扇区：只画一根彩色刻线，避免文字糊成一团
+      lotCtx.fillStyle = rw.color;
+      lotCtx.fillRect(R0 * 0.88, -1.5, 8, 3);
+    }
     lotCtx.restore();
   }
   lotCtx.beginPath();
@@ -10076,22 +10605,52 @@ function drawWheel(){
 }
 function openLottery(){
   if (!started) return;
+  lotOpen = true;
   lotPanelEl.classList.add('on');
   document.getElementById('lotMatter').textContent = player.matter || 0;
   drawWheel();
 }
-function closeLottery(){ lotPanelEl.classList.remove('on'); }
-document.getElementById('lotteryBtn').addEventListener('click', openLottery);
+function closeLottery(){ lotOpen = false; lotPanelEl.classList.remove('on'); }
 document.getElementById('closeLot').addEventListener('click', closeLottery);
 function lotAward(idx){
-  var rar = RARITY[LOT_SECTORS[idx]];
-  var band = BIOMES[mapIndex];
-  var it = makeItem(rar, ri(band.lv0, band.lv1));
-  bag.push(it);
-  toast('抽奖获得 ' + it.name + '（' + rar.name + '）', 3200);
-  addFloat(px, py, '抽奖：' + rar.name, rar.color, 18);
-  document.getElementById('lotResult').textContent = '本次获得：' + it.name + ' · Lv.' + it.level +
-    '（' + rar.name + '）';
+  var rw = LOT_REWARDS[idx], band = BIOMES[mapIndex], got = '';
+  if (rw.t === 'matter'){
+    player.matter = (player.matter || 0) + rw.v;
+    got = '物质 ×' + rw.v + '（现有 ' + player.matter + '）';
+    addFloat(px, py, '物质 +' + rw.v, rw.color, 18);
+    toast('抽奖获得 物质 ×' + rw.v + '（现有 ' + player.matter + '）', 3000);
+  } else if (rw.t === 'gear'){
+    var rar = RARITY[rw.r];
+    var it = makeItem(rar, ri(band.lv0, band.lv1));
+    bag.push(it);
+    got = it.name + ' · Lv.' + it.level + '（' + rar.name + '）';
+    addFloat(px, py, '抽奖：' + rar.name, rar.color, 18);
+    toast('抽奖获得 ' + it.name + '（' + rar.name + '）', 3200);
+  } else if (rw.t === 'book'){
+    var pool = bookDropPool(), bk = null;
+    if (pool.length){
+      var bid = pool[ri(0, pool.length - 1)];
+      bk = makeBook(bid, BOOK_OWNER[bid] || classKey);
+    }
+    if (bk){
+      bag.push(bk);
+      got = bk.name;
+      addFloat(px, py, '技能书！', '#ffd54a', 20);
+      toast('★ 抽奖获得 ' + bk.name, 3400);
+    } else {
+      player.matter = (player.matter || 0) + 5;
+      got = '技能书已学完，折算 物质 ×5';
+      toast('技能书已全部学会，折算 物质 ×5', 3000);
+    }
+  } else {
+    var art = ART_LIST[ri(0, ART_LIST.length - 1)];
+    var ai = makeArtifact(art.id);
+    bag.push(ai);
+    got = '神器 · ' + ai.name;
+    addFloat(px, py, '神器！', '#ff8a6a', 22);
+    toast('★★ 抽奖获得神器：' + ai.name, 3600);
+  }
+  document.getElementById('lotResult').textContent = '本次获得：' + got;
   updateHud();
   if (panelOpen) renderPanel();
   if (storeOpen) renderStore();
@@ -10108,10 +10667,10 @@ function spinLottery(){
   updateHud();
   lotSpinning = true;
   document.getElementById('lotResult').textContent = '转盘转动中…';
-  var nS = LOT_SECTORS.length, step = Math.PI * 2 / nS;
-  var idx = Math.floor(Math.random() * nS);
+  var idx = lotPickIdx();
   var startA = lotAngle;
-  var endA = -Math.PI / 2 - (idx + 0.5) * step + Math.PI * 2 * 5;
+  var midA = (LOT_ANG[idx].a0 + LOT_ANG[idx].a1) / 2;
+  var endA = -Math.PI / 2 - midA + Math.PI * 2 * 5;
   var t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   var dur = 3300;
   function frame(now){
@@ -10402,7 +10961,8 @@ function bfsPath(sx0, sy0, tx0, ty0, avoidPets){
   path.reverse();
   return path;
 }
-var hangPath = null, hangPathGoal = null, hangTarget = null;
+var hangPath = null, hangPathGoal = null, hangTarget = null, hangLoot = null;
+var hangHoldMob = null, hangLootGo = false;   // 站定输出目标 / 正在跑去捡东西
 var hangFails = 0, hangLastHp = 0, hangHurtFrames = 0;
 function walkAlong(gx, gy){
   if (!hangPath || !hangPathGoal ||
@@ -10455,14 +11015,26 @@ function tickHangTower(){
   if (!t || t.dead) t = nearestMob(14);
   if (t){
     var d = Math.hypot(t.x - px, t.y - py);
-    if (d <= reach){
-      hangTarget = t; targetMob = t;
+    var holdR = (hangHoldMob === t) ? reach * 1.15 : reach;
+    if (d <= holdR){
+      hangTarget = t; targetMob = t; hangHoldMob = t;
+      moveTarget = null; hangPath = null; hangPathGoal = null;
       if (atkCd <= 0 && !casting) doAttack(t);
       return;
     }
-    hangTarget = t; targetMob = null;
+    hangTarget = t; targetMob = null; hangHoldMob = null;
     walkAlong(t.x, t.y);
     return;
+  }
+  // 塔内也自动捡装备（没怪时先捡完再上楼）
+  if (bag.length < BAG_MAX && groundItems.length){
+    var loot2 = nearestLoot(LOOT_R_HANG);
+    if (loot2){
+      var spot2 = lootSpot(loot2);
+      targetMob = null; hangTarget = null;
+      walkAlong(spot2.x, spot2.y);
+      return;
+    }
   }
   // 找不到怪（可能被墙卡住）：小范围绕一圈找路
   var moved = Math.hypot(px - towerHangX, py - towerHangY);
@@ -10501,13 +11073,35 @@ function tickHang(){
     hangPath = null; targetMob = null;
     return;
   }
+  // 挂机自动捡装备：附近有掉落就过去踩，只有怪贴身才先还手
+  if (bag.length < BAG_MAX){
+    if (hangLoot && (hangLoot.t <= 0 || groundItems.indexOf(hangLoot) < 0)) hangLoot = null;
+    if (!hangLoot) hangLoot = nearestLoot(LOOT_R_HANG);
+    if (hangLoot){
+      var threat = nearestMob(hangLootGo ? 3.4 : 4.8);
+      if (!threat){
+        hangLootGo = true;
+        var dl = Math.hypot(hangLoot.x - px, hangLoot.y - py);
+        if (dl > PICK_R_HANG * 0.7){
+          var spot = lootSpot(hangLoot);
+          hangTarget = null; targetMob = null;
+          walkAlong(spot.x, spot.y);
+          return;
+        }
+        hangTarget = null; targetMob = null;
+        return;
+      }
+      hangLootGo = false;
+    }
+  } else hangLoot = null;
   // 走不过去却一直挨打：就地还手，别站着送
   if (player.hp < hangLastHp - 1){
     var close = nearestMob(Math.max(1.6, reach));
     if (close && Math.hypot(close.x - px, close.y - py) <= Math.max(1.6, reach)){
       hangHurtFrames++;
       if (hangHurtFrames > 2){
-        hangTarget = close; targetMob = close;
+        hangTarget = close; targetMob = close; hangHoldMob = close;
+        moveTarget = null; hangPath = null; hangPathGoal = null;
         if (atkCd <= 0 && !casting) doAttack(close);
         hangLastHp = player.hp;
         return;
@@ -10520,18 +11114,22 @@ function tickHang(){
   if (!t || t.dead) t = nearestMob(9);
   if (t){
     var d = Math.hypot(t.x - px, t.y - py);
-    if (d <= reach){
-      hangTarget = t; targetMob = t;
+    // 已经在打这个目标时射程给 15% 缓冲，避免怪在射程边缘微动导致走走停停
+    var holdR = (hangHoldMob === t) ? reach * 1.15 : reach;
+    if (d <= holdR){
+      hangTarget = t; targetMob = t; hangHoldMob = t;
+      moveTarget = null; hangPath = null; hangPathGoal = null;   // 站定开打，不再往前挪
       if (atkCd <= 0 && !casting) doAttack(t);
       return;
     }
     if (d <= 7){                 // 顺路追一下，太远就继续巡逻
-      hangTarget = t; targetMob = null;
+      hangTarget = t; targetMob = null; hangHoldMob = null;
       walkAlong(t.x, t.y);
       return;
     }
     hangTarget = null;
   }
+  hangHoldMob = null;
   targetMob = null;
   walkAlong(hangPatrol.x, hangPatrol.y);
 }
@@ -10699,6 +11297,7 @@ function startGame(clsKey){
   try { localStorage.setItem('mir_last_name', player.name); } catch (e) {}
   var c = CLS();
   giveStartingBottles();
+  talents = {}; talRefresh(); ensureTalDom();
   player.baseHp = c.hp; player.maxHp = c.hp; player.hp = c.hp;
   player.baseMp = c.mp; player.maxMp = c.mp; player.mp = c.mp;
   player.level = 1; player.exp = 0; player.expNeed = 24; player.gold = 0;
@@ -10846,6 +11445,8 @@ function update(dt){
   var sdist = Math.hypot(px - SAVE_NPC.x, py - SAVE_NPC.y);
   var edist = Math.hypot(px - EXCH_NPC.x, py - EXCH_NPC.y);
   if (exchOpen && edist > 4.2) closeExch();
+  var ldist = Math.hypot(px - LOT_NPC.x, py - LOT_NPC.y);
+  if (lotOpen && ldist > 4.2) closeLottery();
   var tdist = Math.hypot(px - TEAM_NPC.x, py - TEAM_NPC.y);
   if (teamOpen && tdist > 4.2) closeTeam();
   if (storeOpen && kdist > 4.2 && sdist > 4.2) closeStore();
@@ -10870,7 +11471,7 @@ function update(dt){
   if (npcOpen){ npcSecond -= dt; if (npcSecond <= 0){ npcSecond = 1; shopTick(); } }
   if (npcCool > 0) npcCool -= dt;
   var ndist = Math.hypot(px - NPC.x, py - NPC.y);
-  if (npcOpen && ndist > 4.2) closeNpc();
+  if (npcOpen && !npcRemote && ndist > 4.2) closeNpc();
 
   if (atkCd > 0) atkCd -= dt;
   if (swingT > 0) swingT -= dt;
@@ -11121,6 +11722,11 @@ function render(t){
   var rgx = isoX(REFORGE_NPC.x, REFORGE_NPC.y) - camX, rgy = isoY(REFORGE_NPC.x, REFORGE_NPC.y) - camY;
   if (rgx > -140 && rgx < W + 140 && rgy > -140 && rgy < H + 140){
     drawStallMat(rgx, rgy, 'reforge', t); drawReforgeNpc(rgx, rgy, t);
+  }
+
+  var lgx = isoX(LOT_NPC.x, LOT_NPC.y) - camX, lgy = isoY(LOT_NPC.x, LOT_NPC.y) - camY;
+  if (lgx > -140 && lgx < W + 140 && lgy > -140 && lgy < H + 140){
+    drawStallMat(lgx, lgy, 'lottery', t); drawLotteryNpc(lgx, lgy, t);
   }
 
   for (var cli = 0; cli < collectItems.length; cli++){
