@@ -5961,7 +5961,8 @@ function npcPoints(){
           { kind:'forge', x: FORGE_NPC.x, y: FORGE_NPC.y },
           { kind:'reforge', x: REFORGE_NPC.x, y: REFORGE_NPC.y },
           { kind:'help', x: HELP_NPC.x, y: HELP_NPC.y },
-          { kind:'lottery', x: LOT_NPC.x, y: LOT_NPC.y }];
+          { kind:'lottery', x: LOT_NPC.x, y: LOT_NPC.y },
+          { kind:'towergate', x: TOWER_GATE.x, y: TOWER_GATE.y }];
 }
 function npcAt(x, y){
   var L = npcPoints();
@@ -5980,6 +5981,7 @@ function openNpcByKind(kind){
   if (kind === 'reforge'){ openReforge(); return; }
   if (kind === 'help'){ openGuide(); return; }
   if (kind === 'lottery'){ openLottery(); return; }
+  if (kind === 'towergate'){ openTower(); return; }
   if (kind === 'tower'){ openTower(); return; }
   if (!storeOpen) openStore(kind);
 }
@@ -7765,13 +7767,10 @@ function renderPortalList(){
     s += '<div class="prow' + (i === mapIndex ? ' cur' : '') + '" data-map="' + i + '">' +
          '<b>' + b.n + '</b><span>Lv.' + b.lv0 + ' - ' + b.lv1 + '</span></div>';
   }
-  s += '<div class="prow" data-map="tower"><b>🗼 通天塔</b><span>1 - 999 层</span></div>';
   document.getElementById('portalList').innerHTML = s;
   Array.prototype.forEach.call(document.querySelectorAll('[data-map]'), function(el){
     el.addEventListener('click', function(){
-      var v = el.getAttribute('data-map');
-      if (v === 'tower'){ closePortal(); enterTower(0); return; }
-      teleportTo(parseInt(v, 10));
+      teleportTo(parseInt(el.getAttribute('data-map'), 10));
     });
   });
 }
@@ -8036,6 +8035,7 @@ function closeCollect(){
 
 /* ================= 通天塔（1 - 999 层） ================= */
 var towerMode = false, towerFloor = 0, towerBest = 0, towerPortal = null, towerCool = 0;
+var towerGateCool = 0;
 /* ===== 通天塔每日进入次数（v80）：每天 3 次，凌晨 0:00 重置 ===== */
 var TOWER_DAILY_MAX = 3;
 var towerDaily = { key: '', used: 0 };
@@ -8907,16 +8907,58 @@ function drawSaver(x, y, t){
   R(x - 8, y - 41, 16, 2, '#8a6a12');
   R(x - 4, y - 37, 2, 2, '#2a1a10'); R(x + 2, y - 37, 2, 2, '#2a1a10');
 }
+function drawTowerGate(x, y, t){
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.beginPath(); ctx.ellipse(x, y - 1, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
+  // 石阶
+  R(x - 24, y - 10, 48, 4, '#3b3b4a');
+  R(x - 21, y - 14, 42, 4, '#4a4a5c');
+  // 两侧石柱
+  R(x - 20, y - 54, 8, 40, '#4b4757');
+  R(x - 20, y - 54, 8, 4, '#6b6478');
+  R(x + 12, y - 54, 8, 40, '#4b4757');
+  R(x + 12, y - 54, 8, 4, '#6b6478');
+  // 拱顶
+  R(x - 24, y - 58, 48, 6, '#5a5468');
+  R(x - 16, y - 62, 32, 4, '#6b6478');
+  // 门内的漩涡传送门
+  var pulse = 0.5 + Math.sin(t * 2.4) * 0.5;
+  ctx.save();
+  ctx.globalAlpha = 0.55 + pulse * 0.35;
+  var g = ctx.createRadialGradient(x, y - 32, 2, x, y - 32, 16);
+  g.addColorStop(0, '#f0e0ff');
+  g.addColorStop(0.45, '#a86ad8');
+  g.addColorStop(1, 'rgba(60,20,110,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y - 32, 16, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.75;
+  ctx.strokeStyle = '#d0a8ff';
+  ctx.lineWidth = 1.6;
+  for (var k = 0; k < 3; k++){
+    ctx.beginPath();
+    ctx.ellipse(x, y - 32, 5 + k * 4, 12 - k * 2, Math.sin(t * 1.6 + k) * 0.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // 门内飘出的光点
+  for (var p = 0; p < 3; p++){
+    var ph = (t * 0.5 + p / 3) % 1;
+    ctx.globalAlpha = (1 - ph) * 0.8;
+    ctx.fillStyle = '#e0c8ff';
+    ctx.fillRect(x - 8 + Math.sin(t * 2 + p * 2) * 6, y - 18 - ph * 26, 2, 2);
+  }
+  ctx.globalAlpha = 1;
+}
 function drawLotteryNpc(x, y, t){
   ctx.fillStyle = 'rgba(0,0,0,.34)';
   ctx.beginPath(); ctx.ellipse(x, y - 1, 18, 7.6, 0, 0, Math.PI * 2); ctx.fill();
   // 转盘本体（左侧立盘，缓慢旋转）
-  var cx = x - 27, cy = y - 32, R0 = 17, nS = LOT_SECTORS.length;
+  var cx = x - 27, cy = y - 32, R0 = 17, nS = LOT_REWARDS.length;
   for (var i = 0; i < nS; i++){
     var a0 = t * 0.55 + i * Math.PI * 2 / nS, a1 = a0 + Math.PI * 2 / nS;
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R0, a0, a1); ctx.closePath();
     ctx.globalAlpha = 0.9;
-    ctx.fillStyle = RARITY[LOT_SECTORS[i]].color;
+    ctx.fillStyle = LOT_REWARDS[i].color;
     ctx.fill();
     ctx.globalAlpha = 1;
     ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1; ctx.stroke();
@@ -8998,11 +9040,12 @@ var NPC_LABEL = {
   reforge:  ['洗练师 · 词条洗练', '#d0a8ff'],
   help:     ['游戏说明 · 玩法百科', '#a8e8c0'],
   lottery:  ['物质大转盘', '#d8b4ff'],
+  towergate:['通天塔 · 传送门', '#c8b4ff'],
   tower:    ['塔灵', '#bfe8ff']
 };
 /* 每个 NPC 脚下的摊位地垫，让摊位一眼能认出来 */
 var STALL_COL = { shop: '#8a3a2a', stash: '#2f5c63', save: '#7a6428',
-                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52', forge: '#6a3a12', reforge: '#4a2a5a', help: '#1e4a3c', lottery: '#43245e' };
+                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52', forge: '#6a3a12', reforge: '#4a2a5a', help: '#1e4a3c', lottery: '#43245e', towergate: '#241a44' };
 function drawStallMat(x, y, kind, t){
   var col = STALL_COL[kind] || '#4a3a24';
   ctx.save();
@@ -9448,7 +9491,8 @@ function guideHtml(idx){
       '<tr><td>强化师 (71,69)</td><td>装备品质强化（白→绿→蓝→紫→金→橙→红→粉），词条重掷</td></tr>' +
       '<tr><td>洗练师 (85,69)</td><td>只重掷词条不动品质：条数在 1~该品质上限之间随机，可锁定词条保留。费用 等级×1000 金，每锁 1 条再 +等级×1000</td></tr>' +
       '<tr><td>游戏说明 (78,69)</td><td>就是你正在看的这块百科</td></tr>' +
-      '<tr><td>传送阵 (中央)</td><td>选地图传送；安全屋内自动回血回蓝、怪物打不进来</td></tr>' +
+      '<tr><td>通天塔传送门 (74,74)</td><td>南墙左侧的紫色拱门，走近或点击即开塔：选第 1 层或已通关的整十层开始爬塔</td></tr>' +
+      '<tr><td>传送阵 (中央)</td><td>选地图传送（只通野外地图）；安全屋内自动回血回蓝、怪物打不进来</td></tr>' +
       '</table>';
   }
   if (idx === 2){
@@ -10138,6 +10182,7 @@ document.getElementById('closeNpc').addEventListener('click', closeNpc);
 var KEEPER = { x: 68, y: 78 }, SAVE_NPC = { x: 88, y: 73 };   // 仓库：左墙 中 / 存档：右墙 上
 var EXCH_NPC = { x: 88, y: 78 };     // 物质兑换使：右墙 中
 var LOT_NPC  = { x: 85, y: 88 };     // 物质大转盘：南墙 右
+var TOWER_GATE = { x: 74, y: 74 };   // 通天塔传送门：大厅中央偏左
 var TEAM_NPC = { x: 88, y: 83 };     // 战友招募：右墙 下
 var WARDROBE_NPC = { x: 68, y: 83 }; // 衣橱：左墙 下
 var FORGE_NPC = { x: 71, y: 69 };    // 强化师：北墙 左
@@ -11447,6 +11492,12 @@ function update(dt){
   if (exchOpen && edist > 4.2) closeExch();
   var ldist = Math.hypot(px - LOT_NPC.x, py - LOT_NPC.y);
   if (lotOpen && ldist > 4.2) closeLottery();
+  if (towerGateCool > 0) towerGateCool -= dt;
+  if (!towerMode){
+    var gdist = Math.hypot(px - TOWER_GATE.x, py - TOWER_GATE.y);
+    if (!towerOpen && !npcOpen && !portalOpen && towerGateCool <= 0 && !moving && gdist < 1.2) openTower();
+    else if (towerOpen && gdist > 3.6 && !npcOpen) closeTower();
+  }
   var tdist = Math.hypot(px - TEAM_NPC.x, py - TEAM_NPC.y);
   if (teamOpen && tdist > 4.2) closeTeam();
   if (storeOpen && kdist > 4.2 && sdist > 4.2) closeStore();
@@ -11722,6 +11773,11 @@ function render(t){
   var rgx = isoX(REFORGE_NPC.x, REFORGE_NPC.y) - camX, rgy = isoY(REFORGE_NPC.x, REFORGE_NPC.y) - camY;
   if (rgx > -140 && rgx < W + 140 && rgy > -140 && rgy < H + 140){
     drawStallMat(rgx, rgy, 'reforge', t); drawReforgeNpc(rgx, rgy, t);
+  }
+
+  var tgx = isoX(TOWER_GATE.x, TOWER_GATE.y) - camX, tgy = isoY(TOWER_GATE.x, TOWER_GATE.y) - camY;
+  if (tgx > -140 && tgx < W + 140 && tgy > -140 && tgy < H + 140){
+    drawStallMat(tgx, tgy, 'towergate', t); drawTowerGate(tgx, tgy, t);
   }
 
   var lgx = isoX(LOT_NPC.x, LOT_NPC.y) - camX, lgy = isoY(LOT_NPC.x, LOT_NPC.y) - camY;
