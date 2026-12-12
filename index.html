@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>传奇 · 像素原型 v89</title>
-<meta name="game-version" content="v89">
+<title>像素战斗 v92</title>
+<meta name="game-version" content="v92">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:100%;height:100%;overflow:hidden;background:#08090a;overscroll-behavior:none;
@@ -294,6 +294,40 @@ border:1px solid #6a5520;border-radius:4px;outline:none;text-align:center;letter
 #veil{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;z-index:14;
   background:radial-gradient(circle at 50% 42%,rgba(255,205,230,.18),rgba(255,150,200,.9))}
 .wdTip{padding:4px 16px 13px;font-size:10.5px;opacity:.45;line-height:1.7}
+#audioBar{position:fixed;left:16px;bottom:40px;display:flex;gap:6px;z-index:70}
+#audioBar .ab{pointer-events:auto;cursor:pointer;font-size:11px;padding:5px 9px;border-radius:4px;
+  border:1px solid rgba(220,190,120,.4);background:rgba(16,13,9,.8);color:#e8c67c;letter-spacing:.5px;
+  font-family:inherit;backdrop-filter:blur(4px);white-space:nowrap}
+#audioBar .ab.off{opacity:.42;border-color:rgba(160,160,160,.3);color:#b9b9b9}
+#audioBar .ab:hover{border-color:rgba(232,198,124,.9)}
+#setWrap{position:fixed;inset:0;z-index:75;display:none;align-items:center;justify-content:center;
+  background:rgba(3,3,5,.66);backdrop-filter:blur(2px)}
+#setWrap.on{display:flex}
+#setBox{width:min(420px,92vw);background:linear-gradient(#171310,#0d0b08);border:1px solid rgba(220,190,120,.45);
+  border-radius:8px;padding:16px 18px 14px;box-shadow:0 18px 50px rgba(0,0,0,.7);color:#f0e6d2;
+  font-family:inherit}
+#setBox .sh{display:flex;justify-content:space-between;align-items:center;font-size:14px;
+  letter-spacing:3px;color:#e8c67c;padding-bottom:10px;border-bottom:1px solid rgba(220,190,120,.22);margin-bottom:12px}
+#setBox .sh #setClose{cursor:pointer;font-size:18px;opacity:.65;padding:0 4px;letter-spacing:0}
+#setBox .sh #setClose:hover{opacity:1;color:#fff}
+.srow{display:flex;align-items:center;gap:10px;margin:9px 0}
+.srow label{font-size:12px;letter-spacing:1px;color:#c9bfa6;width:66px;flex:0 0 66px}
+.srow b{font-size:11px;color:#ffd479;width:44px;text-align:right;flex:0 0 44px;font-weight:400}
+.srow input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:4px;border-radius:2px;
+  background:linear-gradient(90deg,#8a6a2a,#e0bb55);outline:none}
+.srow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+  background:#f3dda0;border:1px solid #6a5020;box-shadow:0 0 6px rgba(240,200,110,.6);cursor:pointer}
+.srow input[type=range]::-moz-range-thumb{width:14px;height:14px;border:1px solid #6a5020;border-radius:50%;
+  background:#f3dda0;cursor:pointer}
+.stip{font-size:10px;line-height:1.6;opacity:.5;margin-top:12px}
+.sbtn{margin-top:12px;text-align:center;font-size:12px;padding:7px;border-radius:5px;cursor:pointer;
+  border:1px solid rgba(220,190,120,.4);color:#e8c67c;background:rgba(40,30,16,.55);letter-spacing:1px}
+.sbtn:hover{background:rgba(70,52,24,.8)}
+.csGame{font-size:34px;letter-spacing:12px;color:#ffd88a;font-weight:700;margin:30px 0 6px;
+  text-shadow:0 2px 0 #000,0 0 26px rgba(255,190,80,.5)}
+@media (max-width:760px){#audioBar{bottom:92px;left:10px;flex-direction:column}
+  #audioBar .ab{font-size:10px;padding:4px 7px}
+  .csGame{font-size:24px;letter-spacing:7px}}
 .csTitle{font-size:22px;letter-spacing:8px;color:#e8c67c;text-shadow:0 2px 0 #000,0 0 24px rgba(232,198,124,.35)}
 .csSub{font-size:12px;letter-spacing:2px;color:#8e8676;margin-top:-14px}
 .cards{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;max-width:100%}
@@ -780,8 +814,20 @@ body.touch #colBtn{top:248px}
   <div class="pot mp" data-pot="mp"><b>G</b><div class="pi">🧴</div><div class="pn">蓝瓶</div><i></i><div class="pt"></div><div class="pc">x0</div></div>
   <div class="pot town" data-pot="town"><b>R</b><div class="pi">🏠</div><div class="pn">回城石</div><i></i><div class="pt"></div><div class="pc"></div></div>
 </div>
+<div id="audioBar"><span class="ab" id="abMusic">♪ 音乐</span><span class="ab" id="abSfx">🔊 音效</span><span class="ab" id="abSet">⚙ 设置</span></div>
+<div id="setWrap">
+  <div id="setBox">
+    <div class="sh"><span>⚙ 设 置</span><span id="setClose">×</span></div>
+    <div class="srow"><label>音乐音量</label><input type="range" id="setMusic" min="0" max="100" step="5"><b id="setMusicV">60%</b></div>
+    <div class="srow"><label>音效音量</label><input type="range" id="setSfx" min="0" max="100" step="5"><b id="setSfxV">80%</b></div>
+    <div class="srow"><label>画面缩放</label><input type="range" id="setZoom" min="60" max="150" step="5"><b id="setZoomV">100%</b></div>
+    <div class="srow"><label>画面亮度</label><input type="range" id="setBright" min="50" max="160" step="5"><b id="setBrightV">100%</b></div>
+    <div class="stip">拖动即时生效，设置自动保存；也可用 K / N 键快速开关音乐与音效</div>
+    <div class="sbtn" id="setReset">恢复默认</div>
+  </div>
+</div>
 <div id="buffBar"></div>
-<div class="ui" id="hint">WASD 移动　·　点怪攻击　·　F9 背包　·　F10 人物　·　H 挂机　·　R 回城石　·　F/G 药水　·　安全屋自动回满　·　传送阵换图</div>
+<div class="ui" id="hint">WASD 移动　·　点怪攻击　·　F9 背包　·　F10 人物　·　H 挂机　·　R 回城石　·　F/G 药水　·　安全屋自动回满　·　传送阵换图　·　K 音乐 N 音效　·　⚙ 设置里可调音量/缩放/亮度</div>
 <div class="ui" id="coord">比奇省 0,0</div>
 <div class="ui" id="fps"></div>
 
@@ -943,11 +989,12 @@ body.touch #colBtn{top:248px}
   <div class="wdWho" id="wardrobeWho"></div>
   <div class="wdKill" id="wardrobeKill"></div>
   <div class="wdGrid" id="wardrobeList"></div>
-  <div class="wdTip">第一件免费 · 之后按累计击杀解锁：逐件 1000 / 3000 / 5000 / 7000 …<br>上方可切换「我 / 队友」，点卡片换的就是那个人的外观 · 只换外观，不影响属性</div>
+  <div class="wdTip">默认外观免费 · 之后每 1000 只累计击杀解锁一个皮肤：1000 / 2000 / 3000 …<br>上方可切换「我 / 队友」，点卡片换的就是那个人的外观 · 只换外观，不影响属性</div>
 </div>
 
 <div id="classScreen">
   <div id="csAcctBar"><span id="csAcctName">账号：未登录</span><span id="csAcctOpen">账号 / 云同步</span></div>
+  <div class="csGame">像 素 战 斗</div>
   <div class="csTitle">选 择 职 业</div>
   <div class="csSub">七条路，七种打法。选完直接进比奇省。</div>
   <div class="csName"><label>角色名</label><input id="csName" maxlength="8" placeholder="输入名字（默认 无名）" autocomplete="off"><span class="tip">最多 8 个字 · 进游戏后显示在左上角</span></div>
@@ -1080,6 +1127,406 @@ var PIX_CHR = { skin:'#cf9d76', hair:'#241a12', shirt:'#7a3a2c', shirtLo:'#5e2a1
                 pants:'#3a3128', boot:'#211b14', line:'rgba(0,0,0,.5)' };
 
 /* ================= 地图分带 / 风格 ================= */
+
+/* ================= 音频引擎（全程序化合成，无外部音频文件） ================= */
+var AUD_KEY = 'mir_audio_v1';
+var SET_KEY = 'mir_settings_v1';
+var audioCfg = { music: 0.6, sfx: 0.8 };
+var GAME_SET = { zoom: 1, bright: 1, lastMusic: 0.6, lastSfx: 0.8 };
+try {
+  var _auc = JSON.parse(localStorage.getItem(AUD_KEY) || '{}');
+  if (typeof _auc.music === 'number') audioCfg.music = _auc.music;
+  if (typeof _auc.sfx === 'number') audioCfg.sfx = _auc.sfx;
+  if (audioCfg.music === 1) audioCfg.music = 0.6;     // 旧版布尔值迁移
+  if (audioCfg.sfx === 1) audioCfg.sfx = 0.8;
+} catch (eAU) {}
+try {
+  var _st = JSON.parse(localStorage.getItem(SET_KEY) || '{}');
+  if (typeof _st.zoom === 'number' && _st.zoom > 0) GAME_SET.zoom = Math.max(0.6, Math.min(1.5, _st.zoom));
+  if (typeof _st.bright === 'number' && _st.bright > 0) GAME_SET.bright = Math.max(0.5, Math.min(1.6, _st.bright));
+} catch (eST) {}
+GAME_SET.lastMusic = audioCfg.music > 0 ? audioCfg.music : 0.6;
+GAME_SET.lastSfx = audioCfg.sfx > 0 ? audioCfg.sfx : 0.8;
+function audSave(){
+  try { localStorage.setItem(AUD_KEY, JSON.stringify({ music: audioCfg.music, sfx: audioCfg.sfx })); } catch (eAS) {}
+  try { localStorage.setItem(SET_KEY, JSON.stringify({ zoom: GAME_SET.zoom, bright: GAME_SET.bright })); } catch (eS2) {}
+}
+var AUD_CTX = null, AUD_MST = null, AUD_MG = null, AUD_SG = null, AUD_NOISE = null;
+function audInit(){
+  if (AUD_CTX){ if (AUD_CTX.state === 'suspended'){ try { AUD_CTX.resume(); } catch (e) {} } return AUD_CTX; }
+  var Ctor = window.AudioContext || window.webkitAudioContext;
+  if (!Ctor) return null;
+  try { AUD_CTX = new Ctor(); } catch (e) { return null; }
+  AUD_MST = AUD_CTX.createGain(); AUD_MST.gain.value = 0.85; AUD_MST.connect(AUD_CTX.destination);
+  AUD_MG = AUD_CTX.createGain(); AUD_MG.gain.value = 0.34 * (audioCfg.music || 0); AUD_MG.connect(AUD_MST);
+  AUD_SG = AUD_CTX.createGain(); AUD_SG.gain.value = 0.95 * (audioCfg.sfx || 0); AUD_SG.connect(AUD_MST);
+  var len = Math.floor(AUD_CTX.sampleRate * 1.0);
+  AUD_NOISE = AUD_CTX.createBuffer(1, len, AUD_CTX.sampleRate);
+  var d = AUD_NOISE.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  return AUD_CTX;
+}
+function audUnlock(){ audInit(); if (AUD_CTX && AUD_CTX.state === 'suspended'){ try { AUD_CTX.resume(); } catch (e) {} } }
+function m2f(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+function audTone(o){
+  if (!audInit()) return;
+  if (o.mus){ if (!audioCfg.music) return; }
+  else if (!audioCfg.sfx) return;
+  var cta = (o.at != null ? o.at : AUD_CTX.currentTime + (o.delay || 0));
+  if (cta < AUD_CTX.currentTime) cta = AUD_CTX.currentTime;
+  var dur = o.dur || 0.2;
+  var osc = AUD_CTX.createOscillator(), g = AUD_CTX.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(Math.max(20, o.f), cta);
+  if (o.f2) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2), cta + (o.glide || dur));
+  var vol = (o.vol == null ? 0.2 : o.vol);
+  g.gain.setValueAtTime(0.0001, cta);
+  g.gain.exponentialRampToValueAtTime(vol, cta + (o.atk || 0.008));
+  g.gain.exponentialRampToValueAtTime(0.0001, cta + dur);
+  osc.connect(g); g.connect(o.mus ? AUD_MG : AUD_SG);
+  osc.start(cta); osc.stop(cta + dur + 0.03);
+}
+function audNoise(o){
+  if (!audInit() || !audioCfg.sfx) return;
+  var cta = AUD_CTX.currentTime + (o.delay || 0);
+  var dur = o.dur || 0.15;
+  var s = AUD_CTX.createBufferSource(); s.buffer = AUD_NOISE; s.loop = true;
+  var bq = AUD_CTX.createBiquadFilter();
+  bq.type = o.type || 'bandpass';
+  bq.frequency.setValueAtTime(o.f || 1200, cta);
+  if (o.f2) bq.frequency.exponentialRampToValueAtTime(Math.max(40, o.f2), cta + dur);
+  bq.Q.value = o.q || 1;
+  var g = AUD_CTX.createGain();
+  g.gain.setValueAtTime(0.0001, cta);
+  g.gain.exponentialRampToValueAtTime(o.vol == null ? 0.18 : o.vol, cta + 0.007);
+  g.gain.exponentialRampToValueAtTime(0.0001, cta + dur);
+  s.connect(bq); bq.connect(g); g.connect(AUD_SG);
+  s.start(cta); s.stop(cta + dur + 0.05);
+}
+var AUD_LAST = {};
+var SFX_GAP = { swing:0.055, hit:0.045, crit:0.06, shoot:0.06, cast:0.09, fire:0.09, ice:0.09,
+                thunder:0.1, dark:0.09, holy:0.12, wind:0.09, summon:0.2, heal:0.22,
+                pickup:0.05, hurt:0.13, potion:0.15 };
+function sfx(name){
+  if (!audioCfg.sfx || !AUD_CTX) return;
+  var now = (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
+  var gap = SFX_GAP[name] || 0.04;
+  if (AUD_LAST[name] && now - AUD_LAST[name] < gap) return;
+  AUD_LAST[name] = now;
+  playSfx(name);
+}
+function playSfx(n){
+  var i, arr;
+  switch (n){
+    case 'swing':
+      audNoise({ dur:0.14, vol:0.16, type:'bandpass', f:2400, f2:700, q:1.1 });
+      audTone({ f:430, f2:165, dur:0.12, type:'triangle', vol:0.09 });
+      break;
+    case 'hit':
+      audTone({ f:185, f2:72, dur:0.10, type:'square', vol:0.16 });
+      audNoise({ dur:0.09, vol:0.15, type:'lowpass', f:1200, f2:300 });
+      break;
+    case 'crit':
+      audTone({ f:220, f2:80, dur:0.12, type:'square', vol:0.19 });
+      audTone({ f:1400, f2:880, dur:0.16, type:'triangle', vol:0.11 });
+      audNoise({ dur:0.12, vol:0.17, type:'highpass', f:2200 });
+      break;
+    case 'shoot':
+      audTone({ f:920, f2:250, dur:0.09, type:'triangle', vol:0.11 });
+      audNoise({ dur:0.07, vol:0.09, type:'highpass', f:3200 });
+      break;
+    case 'cast':
+      audTone({ f:320, f2:760, dur:0.22, type:'sine', vol:0.09 });
+      break;
+    case 'fire':
+      audNoise({ dur:0.45, vol:0.22, type:'lowpass', f:1400, f2:220, q:0.7 });
+      audTone({ f:225, f2:62, dur:0.4, type:'sawtooth', vol:0.11 });
+      break;
+    case 'ice':
+      for (i = 0; i < 3; i++) audTone({ f:1800 + i * 520, f2:2600 + i * 400, dur:0.28, type:'sine', vol:0.06, delay:i * 0.035 });
+      audNoise({ dur:0.3, vol:0.08, type:'highpass', f:4200 });
+      break;
+    case 'thunder':
+      audNoise({ dur:0.5, vol:0.26, type:'highpass', f:3000, f2:600 });
+      audTone({ f:92, f2:40, dur:0.5, type:'sawtooth', vol:0.15 });
+      audTone({ f:1200, f2:200, dur:0.2, type:'square', vol:0.07 });
+      break;
+    case 'dark':
+      audTone({ f:150, f2:70, dur:0.35, type:'sawtooth', vol:0.12 });
+      audTone({ f:224, f2:104, dur:0.35, type:'square', vol:0.055 });
+      break;
+    case 'holy':
+      arr = [660, 880, 1318];
+      for (i = 0; i < 3; i++) audTone({ f:arr[i], dur:0.5, type:'sine', vol:0.07, delay:i * 0.02 });
+      break;
+    case 'wind':
+      audNoise({ dur:0.4, vol:0.15, type:'bandpass', f:520, f2:2200, q:0.8 });
+      break;
+    case 'summon':
+      arr = [392, 523, 659];
+      for (i = 0; i < 3; i++) audTone({ f:arr[i], f2:arr[i] * 1.5, dur:0.3, type:'triangle', vol:0.085, delay:i * 0.07 });
+      break;
+    case 'heal':
+      audTone({ f:523, f2:784, dur:0.4, type:'sine', vol:0.10 });
+      audTone({ f:659, dur:0.45, type:'sine', vol:0.06, delay:0.05 });
+      break;
+    case 'ult':
+      audTone({ f:72, f2:42, dur:0.9, type:'sawtooth', vol:0.22 });
+      audNoise({ dur:0.9, vol:0.18, type:'lowpass', f:300, f2:1800 });
+      arr = [523, 659, 784, 1046];
+      for (i = 0; i < 4; i++) audTone({ f:arr[i], dur:0.8, type:'triangle', vol:0.065, delay:0.08 + i * 0.06 });
+      break;
+    case 'potion':
+      audTone({ f:520, f2:900, dur:0.16, type:'sine', vol:0.11 });
+      audTone({ f:900, f2:1250, dur:0.16, type:'sine', vol:0.08, delay:0.14 });
+      break;
+    case 'pickup':
+      audTone({ f:1046, dur:0.09, type:'triangle', vol:0.10 });
+      audTone({ f:1568, dur:0.12, type:'triangle', vol:0.075, delay:0.06 });
+      break;
+    case 'level':
+      arr = [523, 659, 784, 1046, 1318];
+      for (i = 0; i < 5; i++) audTone({ f:arr[i], dur:0.5, type:'triangle', vol:0.10, delay:i * 0.08 });
+      break;
+    case 'repair':
+      audNoise({ dur:0.08, vol:0.2, type:'bandpass', f:3200, q:2.2 });
+      audTone({ f:520, f2:320, dur:0.16, type:'square', vol:0.09 });
+      audNoise({ dur:0.08, vol:0.16, type:'bandpass', f:2600, q:2.2, delay:0.17 });
+      audTone({ f:400, f2:240, dur:0.16, type:'square', vol:0.075, delay:0.17 });
+      break;
+    case 'death':
+      audTone({ f:420, f2:90, dur:1.0, type:'sawtooth', vol:0.15 });
+      audNoise({ dur:0.6, vol:0.12, type:'lowpass', f:600, f2:120 });
+      break;
+    case 'hurt':
+      audNoise({ dur:0.14, vol:0.18, type:'lowpass', f:900, f2:220 });
+      audTone({ f:240, f2:110, dur:0.16, type:'square', vol:0.11 });
+      break;
+    case 'boss':
+      audTone({ f:80, f2:48, dur:1.4, type:'sawtooth', vol:0.20 });
+      audNoise({ dur:1.2, vol:0.18, type:'lowpass', f:500, f2:160 });
+      audTone({ f:160, f2:90, dur:1.0, type:'square', vol:0.06, delay:0.15 });
+      break;
+    case 'click':
+      audTone({ f:1200, dur:0.04, type:'square', vol:0.05 });
+      break;
+    case 'unlock':
+      audTone({ f:1046, dur:0.25, type:'sine', vol:0.09 });
+      audTone({ f:1568, dur:0.4, type:'sine', vol:0.09, delay:0.1 });
+      break;
+    case 'forgeok':
+      arr = [659, 880, 1318];
+      for (i = 0; i < 3; i++) audTone({ f:arr[i], dur:0.45, type:'triangle', vol:0.10, delay:i * 0.09 });
+      break;
+    case 'forgefail':
+      audTone({ f:240, f2:90, dur:0.5, type:'sawtooth', vol:0.14 });
+      audNoise({ dur:0.3, vol:0.11, type:'lowpass', f:800, f2:200 });
+      break;
+    case 'fate':
+      audTone({ f:880, f2:440, dur:0.7, type:'sine', vol:0.09 });
+      audTone({ f:1320, f2:660, dur:0.7, type:'sine', vol:0.055, delay:0.05 });
+      break;
+    case 'teleport':
+      audNoise({ dur:0.5, vol:0.14, type:'bandpass', f:400, f2:4000, q:1.4 });
+      audTone({ f:300, f2:1200, dur:0.45, type:'sine', vol:0.08 });
+      break;
+    case 'tower':
+      audTone({ f:110, f2:55, dur:1.6, type:'sine', vol:0.20 });
+      audTone({ f:330, dur:1.4, type:'sine', vol:0.06, delay:0.1 });
+      break;
+  }
+}
+/* 技能 → 音效 */
+var SKILL_SFX = {
+  sha:'swing', lie:'fire', ban:'wind', zhu:'swing', kai:'swing', fen:'swing', xuan:'wind',
+  huo:'fire', lei:'thunder', bing:'ice', liu:'fire', han:'ice', shuang:'ice',
+  yu:'heal', fu:'dark', zhao:'summon', gu:'summon', yue:'summon', bai:'summon', ju:'wind',
+  si:'dark', shix:'dark',
+  bp:'swing', rip:'dark', sap:'hit', sprint:'wind', fan:'wind', stab:'swing', toxin:'dark',
+  shadow:'dark', blood:'dark',
+  sb:'dark', corr:'dark', fear:'dark', drainl:'dark', hell:'fire', soul:'dark', dog:'summon',
+  seed:'dark', pact:'dark',
+  arw:'shoot', multi:'shoot', trap:'ice', hawk:'wind', aims:'shoot', rain:'shoot',
+  wolf:'summon', rage:'fire', mark:'shoot',
+  crus:'holy', fend:'holy', hamr:'hit', flash:'heal', avsh:'holy', wisb:'holy', seal:'holy',
+  wrath:'fire', king:'summon'
+};
+function sfxSkill(sk){
+  if (!sk) return;
+  if (sk.kind === 'ultimate'){ sfx('ult'); return; }
+  var n = SKILL_SFX[sk.id];
+  if (!n) n = (sk.kind === 'aoe') ? 'wind' : (sk.kind === 'heal' ? 'heal' : (sk.kind === 'summon' ? 'summon' : 'cast'));
+  sfx(n);
+}
+
+/* ---------- 背景音乐：每张地图一套程序化配乐 ---------- */
+var MUS = [
+  { r:62, sc:[0,2,4,7,9], bpm:104, ld:'triangle', bs:'sine',     prog:[0,4,2,5], perc:'soft', lp:[0,2,4,5,4,2,1,2] },   // 1 新手草原
+  { r:57, sc:[0,3,5,7,10], bpm:80, ld:'sine',    bs:'triangle', prog:[0,5,3,4], perc:'none', lp:[0,-1,2,3,-1,4,2,-1] }, // 2 幽暗森林
+  { r:59, sc:[0,1,4,5,7,8,10], bpm:92, ld:'square', bs:'sawtooth', prog:[0,1,4,3], perc:'drum', lp:[0,2,1,4,3,2,4,1] },// 3 黄沙荒漠
+  { r:55, sc:[0,2,3,5,7,8], bpm:68, ld:'sine',    bs:'sine',     prog:[0,5,4,3], perc:'none', lp:[0,-1,-1,2,-1,3,-1,-1] }, // 4 沼泽湿地
+  { r:64, sc:[0,2,4,6,7,9], bpm:74, ld:'sine',    bs:'triangle', prog:[0,3,5,4], perc:'soft', lp:[4,2,3,5,-1,4,2,3] },  // 5 雪域高原
+  { r:53, sc:[0,2,3,5,7,8,10], bpm:112, ld:'sawtooth', bs:'square', prog:[0,3,5,4], perc:'drum', lp:[0,3,2,5,4,3,5,2] },// 6 火山熔岩
+  { r:56, sc:[0,2,3,5,7,9], bpm:84, ld:'triangle', bs:'square',  prog:[0,4,5,3], perc:'stone', lp:[0,2,3,2,4,3,2,-1] },  // 7 石头峡谷
+  { r:51, sc:[0,2,3,5,6,8,10], bpm:64, ld:'sine',  bs:'sawtooth', prog:[0,4,1,5], perc:'none', lp:[0,-1,3,-1,2,-1,4,-1] },// 8 亡灵墓园
+  { r:66, sc:[0,2,4,7,9], bpm:88, ld:'sine',      bs:'sine',     prog:[0,3,4,5], perc:'soft', lp:[4,5,2,4,3,2,4,5] },   // 9 水晶洞窟
+  { r:55, sc:[0,2,3,7,10], bpm:122, ld:'square',  bs:'sawtooth', prog:[0,2,0,3], perc:'ind', lp:[0,1,0,3,0,1,2,3] },    // 10 机械废墟
+  { r:53, sc:[0,2,3,5,7,8], bpm:98, ld:'sawtooth', bs:'square',  prog:[0,5,4,2], perc:'drum', lp:[0,2,4,2,3,4,2,1] },   // 11 血月荒原
+  { r:64, sc:[0,2,4,7,9], bpm:82, ld:'triangle',  bs:'sine',     prog:[0,4,5,3], perc:'soft', lp:[2,4,5,4,2,1,2,4] },   // 12 樱花林地
+  { r:58, sc:[0,2,4,5,7,9], bpm:70, ld:'sine',    bs:'sine',     prog:[0,3,4,5], perc:'none', lp:[0,2,-1,4,3,-1,2,-1] }, // 13 海底遗迹
+  { r:67, sc:[0,2,4,7,9], bpm:96, ld:'triangle',  bs:'triangle', prog:[0,5,3,4], perc:'soft', lp:[4,2,5,4,3,5,4,2] },   // 14 天空浮岛
+  { r:50, sc:[0,1,3,5,6,8,10], bpm:118, ld:'sawtooth', bs:'square', prog:[0,2,1,3], perc:'ind', lp:[0,1,2,1,3,2,1,0] }, // 15 熔火地狱
+  { r:61, sc:[0,2,3,5,7,10], bpm:66, ld:'sine',   bs:'sine',     prog:[0,4,3,5], perc:'none', lp:[4,-1,3,-1,2,-1,3,-1] },// 16 冰霜深渊
+  { r:57, sc:[0,2,3,5,7,9], bpm:106, ld:'triangle', bs:'square', prog:[0,3,4,5], perc:'drum', lp:[0,2,3,4,2,3,5,4] },   // 17 翡翠丛林
+  { r:60, sc:[0,2,4,5,7,9,11], bpm:90, ld:'square', bs:'sine',   prog:[0,4,5,3], perc:'stone', lp:[4,5,4,2,3,4,5,4] },  // 18 黄金神殿
+  { r:54, sc:[0,1,4,6,8,11], bpm:100, ld:'sawtooth', bs:'sine',  prog:[0,2,5,1], perc:'none', lp:[0,3,-1,2,5,-1,3,1] }, // 19 虚空裂隙
+  { r:48, sc:[0,2,3,5,7,8,10], bpm:114, ld:'sawtooth', bs:'square', prog:[0,5,3,4], perc:'drum', lp:[0,2,3,5,4,3,2,4] } // 20 龙巢终章
+];
+var MUS_TOWER = { r:46, sc:[0,2,3,5,7,8,10], bpm:86, ld:'sine', bs:'sawtooth', prog:[0,4,5,3], perc:'stone', lp:[0,2,-1,3,4,-1,2,3] };
+var AUD_MUS = { on:false, key:'', cfg:null, step:0, nextT:0, timer:null };
+function musicPlay(idx, isTower){
+  var key = isTower ? 'tower' : ('b' + idx);
+  if (!audioCfg.music){ AUD_MUS.key = key; AUD_MUS.on = false; return; }
+  if (!audInit()) return;
+  if (AUD_MUS.on && AUD_MUS.key === key) return;
+  AUD_MUS.key = key;
+  AUD_MUS.cfg = isTower ? MUS_TOWER : MUS[((idx % MUS.length) + MUS.length) % MUS.length];
+  AUD_MUS.step = 0;
+  AUD_MUS.nextT = AUD_CTX.currentTime + 0.12;
+  AUD_MUS.on = true;
+  if (!AUD_MUS.timer) AUD_MUS.timer = setInterval(musicTick, 55);
+}
+function musicStop(){ AUD_MUS.on = false; }
+function musicTick(){
+  if (!AUD_CTX || !AUD_MUS.on || !AUD_MUS.cfg) return;
+  var cfg = AUD_MUS.cfg, sd = 60 / cfg.bpm / 2;
+  while (AUD_MUS.nextT < AUD_CTX.currentTime + 0.4){
+    var n = AUD_MUS.step, at = AUD_MUS.nextT;
+    var bar = Math.floor(n / 8);
+    var deg = cfg.prog[bar % cfg.prog.length];
+    var sc = cfg.sc, L = sc.length;
+    function dn(i){ var o = Math.floor(i / L); return sc[((i % L) + L) % L] + 12 * o; }
+    if (n % 8 === 0){                       // 铺底和弦
+      var chord = [dn(deg), dn(deg + 2), dn(deg + 4)];
+      for (var c = 0; c < 3; c++)
+        audTone({ mus:1, at:at, f:m2f(cfg.r + chord[c] - 12), dur:sd * 7.4, type:'sine', vol:0.05, atk:0.35 });
+    }
+    if (n % 8 === 0 || n % 8 === 4)         // 低音
+      audTone({ mus:1, at:at, f:m2f(cfg.r - 24 + dn(deg)), dur:sd * 3.2, type:cfg.bs, vol:0.11, atk:0.02 });
+    var li = cfg.lp[n % 8];                 // 旋律
+    if (li >= 0)
+      audTone({ mus:1, at:at, f:m2f(cfg.r + dn(li + 2)), dur:sd * 1.7, type:cfg.ld, vol:0.075, atk:0.015 });
+    var p = cfg.perc;
+    if (p !== 'none'){
+      if (n % 8 === 0 || (p === 'drum' && n % 8 === 6) || (p === 'ind' && n % 8 === 4))
+        audTone({ mus:1, at:at, f:120, f2:46, dur:0.16, type:'sine', vol:0.13, atk:0.004 });
+      if (p === 'soft' && n % 2 === 1)
+        audTone({ mus:1, at:at, f:7200, dur:0.03, type:'triangle', vol:0.018, atk:0.002 });
+      if (p === 'ind' && n % 4 === 2)
+        audTone({ mus:1, at:at, f:2400, dur:0.04, type:'square', vol:0.02, atk:0.002 });
+      if (p === 'stone' && n % 8 === 2)
+        audTone({ mus:1, at:at, f:180, f2:120, dur:0.12, type:'square', vol:0.05, atk:0.004 });
+      if (p === 'drum' && n % 2 === 1)
+        audTone({ mus:1, at:at, f:5200, dur:0.03, type:'triangle', vol:0.015, atk:0.002 });
+    }
+    AUD_MUS.step++;
+    AUD_MUS.nextT += sd;
+    if (AUD_MUS.step > 8 * cfg.prog.length * 4) AUD_MUS.step = 0;
+  }
+}
+/* 音乐 / 音效 开关 */
+function audApply(){
+  if (AUD_MG) AUD_MG.gain.value = 0.34 * (audioCfg.music || 0);
+  if (AUD_SG) AUD_SG.gain.value = 0.95 * (audioCfg.sfx || 0);
+  var m = document.getElementById('abMusic'), s = document.getElementById('abSfx');
+  if (m){ m.textContent = (audioCfg.music ? '♪ 音乐' : '♪ 音乐关'); m.classList.toggle('off', !audioCfg.music); }
+  if (s){ s.textContent = (audioCfg.sfx ? '🔊 音效' : '🔈 音效关'); s.classList.toggle('off', !audioCfg.sfx); }
+  audSave();
+}
+function toggleMusic(){
+  if (audioCfg.music > 0){ GAME_SET.lastMusic = audioCfg.music; audioCfg.music = 0; }
+  else audioCfg.music = GAME_SET.lastMusic || 0.6;
+  audUnlock(); audApply(); audSave(); syncSetUI();
+  if (audioCfg.music > 0){ AUD_MUS.on = false; AUD_MUS.key = ''; musicPlay(towerMode ? -1 : mapIndex, towerMode); toast('音乐已开启'); }
+  else { musicStop(); toast('音乐已关闭'); }
+}
+function toggleSfx(){
+  if (audioCfg.sfx > 0){ GAME_SET.lastSfx = audioCfg.sfx; audioCfg.sfx = 0; }
+  else audioCfg.sfx = GAME_SET.lastSfx || 0.8;
+  audUnlock(); audApply(); audSave(); syncSetUI();
+  toast(audioCfg.sfx > 0 ? '音效已开启' : '音效已关闭');
+}
+/* ---------- 设置面板：音乐 / 音效 / 缩放 / 亮度 ---------- */
+function applyBright(){
+  if (cv && cv.style) cv.style.filter = GAME_SET.bright === 1 ? '' : ('brightness(' + GAME_SET.bright.toFixed(2) + ')');
+}
+function applyZoom(z){
+  GAME_SET.zoom = Math.max(0.6, Math.min(1.5, z));
+  ZOOM = GAME_SET.zoom;
+  resize();
+  audSave();
+}
+function syncSetUI(){
+  var m = document.getElementById('setMusic'), s = document.getElementById('setSfx');
+  var zm = document.getElementById('setZoom'), br = document.getElementById('setBright');
+  if (m){ m.value = Math.round(audioCfg.music * 100); document.getElementById('setMusicV').textContent = Math.round(audioCfg.music * 100) + '%'; }
+  if (s){ s.value = Math.round(audioCfg.sfx * 100); document.getElementById('setSfxV').textContent = Math.round(audioCfg.sfx * 100) + '%'; }
+  if (zm){ zm.value = Math.round(GAME_SET.zoom * 100); document.getElementById('setZoomV').textContent = Math.round(GAME_SET.zoom * 100) + '%'; }
+  if (br){ br.value = Math.round(GAME_SET.bright * 100); document.getElementById('setBrightV').textContent = Math.round(GAME_SET.bright * 100) + '%'; }
+  var bm = document.getElementById('abMusic'), bs2 = document.getElementById('abSfx');
+  if (bm){ bm.textContent = audioCfg.music > 0 ? '♪ 音乐' : '♪ 音乐关'; bm.classList.toggle('off', !(audioCfg.music > 0)); }
+  if (bs2){ bs2.textContent = audioCfg.sfx > 0 ? '🔊 音效' : '🔈 音效关'; bs2.classList.toggle('off', !(audioCfg.sfx > 0)); }
+}
+function openSettings(){
+  var w = document.getElementById('setWrap');
+  if (!w) return;
+  syncSetUI();
+  w.classList.add('on');
+  sfx('click');
+}
+function closeSettings(){
+  var w = document.getElementById('setWrap');
+  if (w) w.classList.remove('on');
+}
+function initSettings(){
+  var btn = document.getElementById('abSet');
+  if (btn) btn.addEventListener('click', function(){ audUnlock(); openSettings(); });
+  var cl = document.getElementById('setClose');
+  if (cl) cl.addEventListener('click', closeSettings);
+  var w = document.getElementById('setWrap');
+  if (w) w.addEventListener('click', function(e){ if (e.target === w) closeSettings(); });
+  var m = document.getElementById('setMusic');
+  if (m) m.addEventListener('input', function(){
+    audioCfg.music = this.value / 100;
+    if (audioCfg.music > 0) GAME_SET.lastMusic = audioCfg.music;
+    audUnlock(); audApply(); audSave(); syncSetUI();
+    if (audioCfg.music > 0 && !AUD_MUS.on) musicPlay(towerMode ? -1 : mapIndex, towerMode);
+    if (!audioCfg.music) musicStop();
+  });
+  var s = document.getElementById('setSfx');
+  if (s) s.addEventListener('input', function(){
+    audioCfg.sfx = this.value / 100;
+    if (audioCfg.sfx > 0) GAME_SET.lastSfx = audioCfg.sfx;
+    audUnlock(); audApply(); audSave(); syncSetUI();
+  });
+  if (s) s.addEventListener('change', function(){ sfx('pickup'); });
+  var zm = document.getElementById('setZoom');
+  if (zm) zm.addEventListener('input', function(){ applyZoom(this.value / 100); syncSetUI(); });
+  var br = document.getElementById('setBright');
+  if (br) br.addEventListener('input', function(){
+    GAME_SET.bright = this.value / 100;
+    applyBright(); audSave(); syncSetUI();
+  });
+  var rs = document.getElementById('setReset');
+  if (rs) rs.addEventListener('click', function(){
+    audioCfg.music = 0.6; audioCfg.sfx = 0.8;
+    GAME_SET.bright = 1; applyBright(); applyZoom(1);
+    audApply(); audSave(); syncSetUI(); toast('设置已恢复默认');
+  });
+  syncSetUI();
+  applyBright();
+}
+
 var BIOMES = [
   { n:'新手草原', lv0:1,   lv1:10,  g:['#6fa84a','#7bbb56','#5d9a40'], d:'#a97f4b', s:'#9a9a92', w:'#3f8fd0', l:'#4e9a3d', sky:'#25341f' },
   { n:'幽暗森林', lv0:11,  lv1:20,  g:['#3c5e33','#466b3a','#34532c'], d:'#5b4a34', s:'#6f6f66', w:'#2c4a58', l:'#2f5c2a', sky:'#0e160f' },
@@ -1568,6 +2015,7 @@ function openFate(ob){
   fateCur = pick(FATE_POOL);
   renderFateMain();
   document.getElementById('fateWrap').classList.add('on');
+  sfx('fate');
   toast('命运的抉择：方尖塔向你发问，选一张牌', 2600);
 }
 function closeFate(){
@@ -3219,6 +3667,7 @@ function bumpKillTier(tier){
 // 任意颜色击杀 50 只刷 BOSS；击杀 10 只 BOSS 刷超级 BOSS
 var killCount = {}, KILL_NEED = 50, bossKilled = {}, SUPER_NEED = 5;
 function spawnBoss(kind){
+  sfx('boss');
   var isSuper = (kind === 2);
   var band = BIOMES[mapIndex];
   var lv = Math.min(200, band.lv1 + (isSuper ? 5 : 2));
@@ -3429,6 +3878,7 @@ function updateGroundItems(dt){
     }
     bag.push(g.it);
     groundItems.splice(i, 1);
+    sfx('pickup');
     addFloat(px, py - 0.5, '拾取 ' + (g.it.name || '物品'), rarColor(g.it.rarity), 12);
     toast('拾取 ' + g.it.name + (g.it.level ? ' Lv.' + g.it.level : '') +
           '（' + rarName(g.it.rarity) + '）· 背包 ' + bag.length + '/' + BAG_MAX, 1400);
@@ -3792,6 +4242,7 @@ function updateMobs(dt){
           player.hp -= dmg;
           if (dmg > 0) addFloat(px, py, '-' + dmg, '#ff6b5e', 15);
           addFx('slash', px, py, 0.25, '#ff6b5e');
+          sfx('hurt');
           if (player.hp <= 0) onPlayerDeath();
         } else if (tgt.pet){
           var petDmg = Math.round(dmg * petMeleeMul(tgt.pet));
@@ -3831,6 +4282,7 @@ function removePet(p){
   toast('召唤兽被击败');
 }
 function onPlayerDeath(){
+  sfx('death');
   // 复活戒指：死亡瞬间自动复活，恢复 50% 生命，60 秒冷却
   if (artHas('fu') && artCd.revive <= 0){
     artCd.revive = 60;
@@ -4195,6 +4647,7 @@ function killMob(m){
     recompute();
     player.hp = player.maxHp; player.mp = player.maxMp;
     addFloat(px, py, '升级！Lv.' + player.level, '#ffd54a', 18);
+    sfx('level');
   }
   if (player.level >= MAX_LEVEL) player.exp = 0;
   updateHud();
@@ -4220,6 +4673,7 @@ function doAttack(m){
   atkCd = attackInterval();
   swingT = 0.2;
   artOnBasicAttack();
+  sfx(isRangedClass() ? 'shoot' : 'swing');
   var isMag = (classKey === 'mage' || classKey === 'taoist' || classKey === 'warlock');
   var dmg = (isMag ? magicPower() * (1 + stats.magicDamage / 100)
                    : atkPower() * (1 + stats.atkDamage / 100)) * rnd(0.9, 1.12);
@@ -4233,6 +4687,7 @@ function doAttack(m){
   }
   dmg = hitFor(m, Math.max(1, dmg));
   m.hp -= dmg; m.hit = 0.16;
+  sfx('hit');
   stealOn('phys', dmg);
   addFloat(m.x, m.y, (crit ? '暴击 ' : '') + dmg, crit ? '#ffd54a' : '#ffffff', crit ? 17 : 14);
   if (m.hp <= 0) killMob(m);
@@ -4317,6 +4772,7 @@ function executeSkill(sk){
   cdState[sk.id] = skillCd(sk);
   addSkillExp(sk.id, 1);              // 每次施法 +1 熟练度
   artOnSpellCast();                   // 法神降临
+  sfxSkill(sk);
 
   // 正义圣印：使用其他技能时 20% 群伤 / 20% 回血 / 20% 二连 / 40% 无事
   var proc = 0;
@@ -4690,6 +5146,7 @@ function updateAutoSkills(){
 }
 
 function useUltimate(){
+  sfx('ult');
   if (!started || !myUlt) return;
   var sk = SKILL_LIB[myUlt.id];
   if (!sk) return;
@@ -4722,6 +5179,8 @@ window.addEventListener('keydown', function(e){
   if (k === 'f10'){ e.preventDefault(); openPanelTab('char'); }
   if (k === 'm'){ document.getElementById('miniMove').click(); }
   if (k === 'c'){ if (started) toggleCollect(); }
+  if (k === 'k'){ toggleMusic(); }
+  if (k === 'n'){ toggleSfx(); }
   if (k.indexOf('arrow') === 0 || k === ' ') e.preventDefault();
 });
 window.addEventListener('keyup', function(e){ keys[e.key.toLowerCase()] = false; });
@@ -4781,8 +5240,8 @@ window.addEventListener('keydown', function(e){
 
 function screenToWorld(clientX, clientY){
   var rect = cv.getBoundingClientRect();
-  var sx = clientX - rect.left + camX;
-  var sy = clientY - rect.top + camY;
+  var sx = (clientX - rect.left) / ZOOM + camX;
+  var sy = (clientY - rect.top) / ZOOM + camY;
   return { x: (sx / (TW / 2) + sy / (TH / 2)) / 2,
            y: (sy / (TH / 2) - sx / (TW / 2)) / 2 };
 }
@@ -4795,7 +5254,8 @@ function npcPoints(){
           { kind:'save',  x: SAVE_NPC.x, y: SAVE_NPC.y },
           { kind:'exch',  x: EXCH_NPC.x, y: EXCH_NPC.y },
           { kind:'team',  x: TEAM_NPC.x, y: TEAM_NPC.y },
-          { kind:'wardrobe', x: WARDROBE_NPC.x, y: WARDROBE_NPC.y }];
+          { kind:'wardrobe', x: WARDROBE_NPC.x, y: WARDROBE_NPC.y },
+          { kind:'forge', x: FORGE_NPC.x, y: FORGE_NPC.y }];
 }
 function npcAt(x, y){
   var L = npcPoints();
@@ -4810,6 +5270,7 @@ function openNpcByKind(kind){
   if (kind === 'exch'){ openExch(); return; }
   if (kind === 'team'){ openTeam(); return; }
   if (kind === 'wardrobe'){ openWardrobe(); return; }
+  if (kind === 'forge'){ openForge(); return; }
   if (kind === 'tower'){ openTower(); return; }
   if (!storeOpen) openStore(kind);
 }
@@ -4906,14 +5367,18 @@ function buildOverlays(){
   }
 }
 var PIX_SCALE = 0.62;      // 内部分辨率降低 → 放大后就是一颗颗像素
+var ZOOM = 1;              // 画面缩放倍率（1 = 默认），由 GAME_SET.zoom 驱动
 function resize(){
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  W = window.innerWidth; H = window.innerHeight;
-  cv.width = Math.max(320, Math.floor(W * DPR * PIX_SCALE));
-  cv.height = Math.max(240, Math.floor(H * DPR * PIX_SCALE));
-  cv.style.width = W + 'px';
-  cv.style.height = H + 'px';
-  ctx.setTransform(DPR * PIX_SCALE, 0, 0, DPR * PIX_SCALE, 0, 0);
+  ZOOM = (GAME_SET && GAME_SET.zoom) || 1;
+  var cw = window.innerWidth, ch = window.innerHeight;
+  W = Math.max(320, Math.floor(cw / ZOOM));      // 逻辑视口：缩放后能看到的范围变小/变大
+  H = Math.max(240, Math.floor(ch / ZOOM));
+  cv.width = Math.max(320, Math.floor(cw * DPR * PIX_SCALE));
+  cv.height = Math.max(240, Math.floor(ch * DPR * PIX_SCALE));
+  cv.style.width = cw + 'px';
+  cv.style.height = ch + 'px';
+  ctx.setTransform(DPR * PIX_SCALE * ZOOM, 0, 0, DPR * PIX_SCALE * ZOOM, 0, 0);
   ctx.imageSmoothingEnabled = false;
   buildOverlays();
 }
@@ -4944,12 +5409,33 @@ var COSTUMES = [
   { id:8, name:'赛博忍者', sub:'霓虹面罩 · 未来风', skin:'#d8e4e8', hair:'#0f1c22', main:'#12232b',
     lo:'#0a1418', hi:'#1c3a44', pants:'#0e1a20', boot:'#08100f', belt:'#ff2f8e' },
   { id:9, name:'鸡你太美', sub:'中分 + 篮球 · 恶搞款', skin:'#f2c8a0', hair:'#17171a', main:'#f6f6f2',
-    lo:'#d0d0ca', hi:'#ffffff', pants:'#2f3a52', boot:'#e8e8e2', belt:'#8a8f98' }
+    lo:'#d0d0ca', hi:'#ffffff', pants:'#2f3a52', boot:'#e8e8e2', belt:'#8a8f98' },
+  /* ---- 三国 ---- */
+  { id:10, name:'吕布', sub:'红金战甲 · 三国', skin:'#e8b48a', hair:'#151015', main:'#c8342a',
+    lo:'#8a1c16', hi:'#e8604a', pants:'#3a2a26', boot:'#1f1614', belt:'#c9a227', accent:'#f0d68a' },
+  { id:11, name:'赵云', sub:'银甲白袍 · 三国', skin:'#eab98e', hair:'#1b1414', main:'#cdd6e0',
+    lo:'#8f9cae', hi:'#ffffff', pants:'#2f3a4a', boot:'#1e2630', belt:'#c9a227', accent:'#eef2f7' },
+  { id:12, name:'关羽', sub:'青龙绿袍 · 三国', skin:'#d9724a', hair:'#1a1212', main:'#2f7a44',
+    lo:'#1e5230', hi:'#47a95c', pants:'#1f3a28', boot:'#141f18', belt:'#c9a227', accent:'#141014' },
+  { id:13, name:'马超', sub:'狮盔白甲 · 三国', skin:'#eab98e', hair:'#20181a', main:'#e2e8ef',
+    lo:'#9aa8b8', hi:'#ffffff', pants:'#2a3340', boot:'#1a212a', belt:'#c03a3a', accent:'#c9a227' },
+  { id:14, name:'张飞', sub:'黑甲燕须 · 三国', skin:'#6b4a3a', hair:'#0f0c0c', main:'#2a2a30',
+    lo:'#16161a', hi:'#4a4a55', pants:'#1c1c22', boot:'#101014', belt:'#8a6a2a', accent:'#17140f' },
+  /* ---- 七龙珠 ---- */
+  { id:15, name:'卡卡罗特', sub:'橘衣黑发 · 七龙珠', skin:'#f2c48c', hair:'#1b1b22', main:'#f08a1e',
+    lo:'#c96a10', hi:'#ffb84d', pants:'#f08a1e', boot:'#f6f2e8', belt:'#3b5fbf', accent:'#c8342a' },
+  { id:16, name:'贝吉塔', sub:'白甲蓝衣 · 七龙珠', skin:'#f0c39a', hair:'#141018', main:'#f2f5fa',
+    lo:'#2f5abf', hi:'#ffffff', pants:'#2f5abf', boot:'#f2f5fa', belt:'#2f5abf', accent:'#e8c85a' },
+  /* ---- 西游记 ---- */
+  { id:17, name:'孙悟空', sub:'虎皮裙 · 西游', skin:'#e8b48a', hair:'#6b4a2a', main:'#c9a227',
+    lo:'#8a6a12', hi:'#e8c85a', pants:'#c9a227', boot:'#5a3a1a', belt:'#c03a3a', accent:'#e8c85a' },
+  { id:18, name:'猪八戒', sub:'九齿钉耙 · 西游', skin:'#f0b8a8', hair:'#2a2020', main:'#4a4a55',
+    lo:'#2a2a33', hi:'#6a6a78', pants:'#2a2a33', boot:'#1a1a20', belt:'#8a6a2a', accent:'#c8d2dc' }
 ];
 var costumeId = 0, costumeOn = false;
 var totalKills = 0, costumeAck = {};
-// 第一件免费；第二件 1000，第三件 3000，之后每件 +2000（200 级前共 9 件外观）
-function costumeNeed(id){ return id <= 1 ? 0 : 1000 + (id - 2) * 2000; }
+// 默认外观免费；之后每 1000 只累计击杀解锁一个（1000 / 2000 / 3000 …）
+function costumeNeed(id){ return id <= 0 ? 0 : id * 1000; }
 function costumeUnlocked(id){ return totalKills >= costumeNeed(id); }
 function costumeAckInit(){
   costumeAck = {};
@@ -4959,6 +5445,7 @@ function checkCostumeUnlock(){
   for (var i = 1; i < COSTUMES.length; i++){
     if (!costumeAck[i] && costumeUnlocked(i)){
       costumeAck[i] = 1;
+      sfx('unlock');
       toast('👗 衣橱解锁：' + COSTUMES[i].name + '（累计击杀 ' + totalKills + '）', 3000);
       if (wardrobeOpen) renderWardrobe();
     }
@@ -5090,6 +5577,90 @@ function drawCostumeBody(g, sx, baseY, sc, id, dir, sSwing){
     RR(2, -66, 1, 1, '#241a12');
     RR(4, -64, 2, 2, '#e8862a');
     RR(-5, -64, 2, 3, '#ffd23f');
+    eyes();
+  } else if (id === 10){               // 吕布：红金战甲 + 双翎 + 画戟
+    RR(-4, -35, 8, 6, '#8a1c16');
+    RR(-13, -67, 3, 13, '#f0d68a'); RR(10, -67, 3, 13, '#f0d68a');
+    RR(-12, -62, 24, 8, '#c9a227');
+    RR(-12, -55, 24, 2, '#8a1c16');
+    RR(-14, -60, 3, 4, '#8a1c16'); RR(11, -60, 3, 4, '#8a1c16');
+    RR(-9, -40, 18, 7, '#1a1218');
+    RR(14, -54, 2, 44, '#6b4a2a');
+    RR(12, -58, 8, 4, '#e6eef7');
+    RR(12, -52, 4, 3, '#c9a227');
+    eyes('#2a1a12');
+  } else if (id === 11){               // 赵云：银甲白袍 + 长枪
+    RR(-20, -40, 5, 26, '#eef2f7'); RR(15, -40, 5, 26, '#eef2f7');
+    RR(-12, -60, 24, 7, '#dfe6ee');
+    RR(-12, -54, 24, 2, '#8f9cae');
+    RR(-3, -66, 6, 7, '#e03a3a');
+    RR(-11, -46, 22, 3, '#c9a227');
+    RR(-17, -52, 2, 44, '#c8d2dc');
+    RR(-19, -56, 6, 4, '#eef2f7');
+    eyes();
+  } else if (id === 12){               // 关羽：绿袍长髯 + 青龙刀
+    RR(-7, -42, 14, 13, '#141014');
+    RR(-12, -61, 24, 7, '#1e5230');
+    RR(-12, -55, 24, 2, '#c9a227');
+    RR(-3, -40, 6, 3, '#141014');
+    RR(-12, -30, 24, 6, '#c9a227');
+    RR(14, -58, 3, 46, '#2f5a3a');
+    RR(12, -62, 8, 5, '#cfe0ea');
+    eyes('#2a1a12');
+  } else if (id === 13){               // 马超：狮盔白甲
+    RR(-20, -40, 5, 24, '#ffffff'); RR(15, -40, 5, 24, '#ffffff');
+    RR(-13, -62, 26, 8, '#c9a227');
+    RR(-3, -67, 6, 6, '#c03a3a');
+    RR(-13, -56, 26, 2, '#8a6a12');
+    RR(-11, -40, 22, 4, '#c03a3a');
+    RR(-17, -50, 2, 42, '#c8d2dc');
+    eyes();
+  } else if (id === 14){               // 张飞：黑甲燕须 + 蛇矛
+    RR(-12, -62, 24, 8, '#16161a');
+    RR(-12, -55, 24, 2, '#8a6a2a');
+    RR(-11, -42, 22, 7, '#17140f');
+    RR(-13, -33, 5, 8, '#17140f'); RR(8, -33, 5, 8, '#17140f');
+    RR(-12, -28, 24, 4, '#8a6a2a');
+    RR(14, -56, 2, 46, '#3a3a42');
+    RR(13, -61, 4, 5, '#cfd6e0');
+    eyes('#f2e8c8');
+  } else if (id === 15){               // 卡卡罗特：橘衣黑发 + 悟字
+    RR(-11, -60, 22, 7, '#1b1b22');
+    RR(-7, -66, 5, 6, '#1b1b22'); RR(2, -67, 5, 7, '#1b1b22');
+    RR(-13, -57, 4, 7, '#1b1b22'); RR(9, -57, 4, 7, '#1b1b22');
+    RR(-4, -35, 8, 8, '#3b5fbf');
+    RR(-8, -30, 8, 7, '#c8342a');
+    RR(-6, -28, 4, 3, '#ffffff');
+    RR(-12, -23, 24, 3, '#3b5fbf');
+    eyes();
+  } else if (id === 16){               // 贝吉塔：白甲蓝衣
+    RR(-11, -62, 22, 8, '#141018');
+    RR(-9, -67, 4, 6, '#141018'); RR(1, -67, 4, 6, '#141018'); RR(6, -66, 4, 5, '#141018');
+    RR(-2, -57, 4, 3, '#141018');
+    RR(-12, -33, 24, 11, '#2f5abf');
+    RR(-19, -37, 7, 7, '#e8c85a'); RR(12, -37, 7, 7, '#e8c85a');
+    RR(-8, -30, 16, 6, '#f2f5fa');
+    eyes();
+  } else if (id === 17){               // 孙悟空：虎皮裙 + 金箍棒
+    RR(-14, -50, 3, 13, '#8a6a2a'); RR(11, -50, 3, 13, '#8a6a2a');
+    RR(-13, -52, 26, 3, '#6b4a2a');
+    RR(-12, -57, 24, 5, '#e8c85a');
+    RR(-2, -58, 4, 3, '#e03a3a');
+    RR(-13, -25, 26, 9, '#c9a227');
+    RR(-9, -25, 3, 9, '#3a2a1a'); RR(-1, -25, 3, 9, '#3a2a1a'); RR(6, -25, 3, 9, '#3a2a1a');
+    RR(14, -64, 3, 50, '#e8c85a');
+    RR(13, -64, 5, 3, '#c03a3a'); RR(13, -18, 5, 3, '#c03a3a');
+    eyes();
+  } else if (id === 18){               // 猪八戒：猪脸大耳 + 钉耙
+    RR(-18, -58, 6, 13, '#f0b8a8'); RR(12, -58, 6, 13, '#f0b8a8');
+    RR(-18, -48, 6, 4, '#d8907e'); RR(12, -48, 6, 4, '#d8907e');
+    RR(-4, -47, 9, 6, '#e8a498');
+    RR(-2, -45, 2, 2, '#a8604e'); RR(3, -45, 2, 2, '#a8604e');
+    RR(-11, -31, 22, 12, '#5a5a66');
+    RR(-12, -35, 24, 4, '#6a6a78');
+    RR(14, -54, 3, 44, '#6b4a2a');
+    RR(11, -59, 10, 4, '#c8d2dc');
+    RR(12, -66, 2, 7, '#c8d2dc'); RR(15, -66, 2, 7, '#c8d2dc'); RR(18, -66, 2, 7, '#c8d2dc');
     eyes();
   } else {
     eyes();
@@ -5726,6 +6297,7 @@ function usePotion(kind){
     addFx('heal', px, py, 0.5, '#8fd0ff');
   }
   p.cd = p.max;
+  sfx('potion');
   if (used.buff){
     addFx('summon', px, py, 0.5, used.kind === 'hp' ? '#ff9a7a' : '#8fd0ff');
     applyBuff(used.buff, used.name);
@@ -6424,6 +6996,7 @@ function teleportTo(idx){
   portalCool = 2.5;
   closePortal();
   styleNameEl.textContent = PAL.label;
+  sfx('teleport'); musicPlay(idx, false);
   var b = BIOMES[idx];
   toast('传送成功：' + b.n + '（Lv.' + b.lv0 + '-' + b.lv1 + '）');
   updateHud();
@@ -6839,6 +7412,7 @@ function enterTower(floor, fromInside){
   if (keepHang) setHang(true, true);
   if (towerFloor > 0) toast('🗼 通天塔 第 ' + towerFloor + ' 层　怪物 Lv.' + towerFloor + '　共 106 只', 2600);
   else toast('🗼 通天塔 大厅：点塔灵选择要挑战的层数', 2600);
+  sfx('tower'); musicPlay(-1, true);
   styleNameEl.textContent = towerFloor > 0 ? ('通天塔 · 第 ' + towerFloor + ' 层') : '通天塔 · 大厅';
   updateHud();
   if (panelOpen) renderPanel();
@@ -6858,6 +7432,7 @@ function exitTower(){
     party[i].x = px + (i ? 1.2 : -1.2); party[i].y = py + 0.8; party[i].vx = 0; party[i].vy = 0;
   }
   portalCool = 2.5; towerCool = 2.5;
+  sfx('teleport'); musicPlay(mapIndex, false);
   toast('已离开通天塔，回到安全屋', 2400);
   styleNameEl.textContent = PAL.label;
   updateHud();
@@ -7368,11 +7943,12 @@ var NPC_LABEL = {
   exch:     ['物质兑换', '#bfe0ff'],
   team:     ['战友招募', '#ffe0b0'],
   wardrobe: ['衣橱', '#ffc8e8'],
+  forge:    ['强化师 · 品质强化', '#ffb46a'],
   tower:    ['塔灵', '#bfe8ff']
 };
 /* 每个 NPC 脚下的摊位地垫，让摊位一眼能认出来 */
 var STALL_COL = { shop: '#8a3a2a', stash: '#2f5c63', save: '#7a6428',
-                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52' };
+                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52', forge: '#6a3a12' };
 function drawStallMat(x, y, kind, t){
   var col = STALL_COL[kind] || '#4a3a24';
   ctx.save();
@@ -7507,6 +8083,209 @@ function closeWardrobe(){
   wardrobeOpen = false;
   document.getElementById('wardrobePanel').classList.remove('on');
 }
+/* ================= 强化系统（v90） ================= */
+/* 成功率按「当前品质」：普通→精良 85% … 不朽→逆天 8% */
+var FORGE_RATE = [0.85, 0.70, 0.55, 0.40, 0.28, 0.18, 0.08];
+var FORGE_MATTER = 20;      // 不朽以上（不朽→逆天）每次消耗物质
+var forgeOpen = false, forgeRefs = [];
+function forgeCostOf(it){ return Math.max(1000, (it.level || 1) * 1000); }
+function forgeMatterOf(it){ return it.rarity >= 6 ? FORGE_MATTER : 0; }
+function forgeChanceOf(it){ return FORGE_RATE[it.rarity] || 0; }
+function rerollItemStats(it){
+  var r = RARITY[it.rarity];
+  var gmul = 0.55 + it.level * 0.022;
+  var n = ri(r.count[0], r.count[1]);
+  var pool = STAT_KEYS.slice();
+  it.stats = {};
+  for (var i = 0; i < n && pool.length; i++){
+    var k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    var meta = STAT_META[k], b = meta.base;
+    var raw = meta.lvScale
+      ? rnd(b[0], b[1]) * r.mul * (1 + it.level * meta.lvScale)
+      : rnd(b[0], b[1]) * r.mul * gmul;
+    it.stats[k] = meta.dp
+      ? Math.min(meta.cap, Math.max(0.1, Math.round(raw * 10) / 10))
+      : Math.max(1, Math.round(raw));
+  }
+  return it.stats;
+}
+function statLine(it){
+  var out = [];
+  for (var k in it.stats){
+    var m = STAT_META[k];
+    if (!m) continue;
+    out.push(m.label + ' +' + (m.flat ? Math.round(it.stats[k]) : fmtStat(it.stats[k]) + '%'));
+  }
+  return out.join('　');
+}
+function forgeCandidates(){
+  var out = [], i;
+  for (i = 0; i < EQUIP_KEYS.length; i++){
+    var key = EQUIP_KEYS[i].k, it = equipped[key];
+    if (!it) continue;
+    if (it.art_item) continue;
+    out.push({ where: '装备中', it: it });
+  }
+  var n = 0;
+  for (i = 0; i < bag.length; i++){
+    var b = bag[i];
+    if (!b || b.book || b.art_item || b.slot === 'artifact' || !b.stats) continue;
+    out.push({ where: '背包', it: b });
+    if (++n >= 80) break;
+  }
+  return out;
+}
+function ensureForgeDom(){
+  if (document.getElementById('forgeWrap')) return;
+  var css = document.createElement('style');
+  css.textContent =
+    '#forgeWrap{position:fixed;inset:0;z-index:66;display:none;align-items:center;justify-content:center;' +
+    'background:rgba(6,4,8,.82);padding:14px;}' +
+    '#forgeWrap.on{display:flex;}' +
+    '.fgCard{width:min(720px,96vw);max-height:88vh;display:flex;flex-direction:column;' +
+    'background:linear-gradient(180deg,#211812,#120d0a);border:1px solid #a06a3a;border-radius:12px;' +
+    'box-shadow:0 0 28px rgba(255,150,60,.22);}' +
+    '.fgHead{padding:14px 16px 8px;border-bottom:1px solid #4a3324;}' +
+    '.fgTitle{font:700 18px/1.3 "Microsoft YaHei",sans-serif;color:#ffd9a8;text-align:center;letter-spacing:2px;}' +
+    '.fgSub{font:12px/1.6 "Microsoft YaHei",sans-serif;color:#b8a08c;text-align:center;margin-top:6px;}' +
+    '.fgList{overflow:auto;padding:8px 12px;}' +
+    '.fgRow{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;' +
+    'background:rgba(255,255,255,.03);border:1px solid #3a2a1e;margin-bottom:7px;}' +
+    '.fgMain{flex:1;min-width:0;}' +
+    '.fgName{font:700 13px/1.4 "Microsoft YaHei",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+    '.fgMeta{font:11px/1.5 "Microsoft YaHei",sans-serif;color:#a8988a;}' +
+    '.fgRate{font:11px/1.5 "Microsoft YaHei",sans-serif;color:#ffcf9a;text-align:right;white-space:nowrap;}' +
+    '.fgBtn2{flex:none;padding:7px 12px;border-radius:7px;border:1px solid #a06a3a;background:rgba(255,150,60,.10);' +
+    'color:#ffd9a8;font:700 12px/1 "Microsoft YaHei",sans-serif;cursor:pointer;}' +
+    '.fgBtn2:hover{background:rgba(255,150,60,.24);border-color:#ffb46a;}' +
+    '.fgBtn2.dis{opacity:.4;cursor:not-allowed;}' +
+    '.fgFoot{padding:10px;text-align:center;border-top:1px solid #4a3324;}' +
+    '.fgBtn{padding:7px 20px;border-radius:8px;border:1px solid #6b5a44;color:#d8c6b2;' +
+    'font:13px/1 "Microsoft YaHei",sans-serif;cursor:pointer;}' +
+    '.fgBtn:hover{border-color:#ffb46a;color:#fff;}';
+  document.head.appendChild(css);
+  var d = document.createElement('div');
+  d.id = 'forgeWrap';
+  d.innerHTML = '<div class="fgCard"><div class="fgHead">' +
+    '<div class="fgTitle">强 化 师 · 品 质 强 化</div>' +
+    '<div class="fgSub" id="fgSub"></div></div>' +
+    '<div class="fgList" id="fgList"></div>' +
+    '<div class="fgFoot"><span class="fgBtn" id="fgClose">关闭</span></div></div>';
+  document.body.appendChild(d);
+  document.getElementById('fgClose').addEventListener('click', closeForge);
+}
+function openForge(){
+  if (!started) return;
+  ensureForgeDom();
+  forgeOpen = true;
+  renderForge();
+  document.getElementById('forgeWrap').classList.add('on');
+}
+function closeForge(){
+  forgeOpen = false;
+  var el = document.getElementById('forgeWrap');
+  if (el) el.classList.remove('on');
+}
+function renderForge(){
+  var sub = document.getElementById('fgSub');
+  if (sub) sub.innerHTML = '金币 <b style="color:#ffd479">' + Math.floor(player.gold) + '</b>　物质 ' +
+    '<b style="color:#9fd8ff">' + (player.matter || 0) + '</b>　费用 = 装备等级 × 1000 金，不朽以上额外 ' + FORGE_MATTER + ' 物质';
+  var list = document.getElementById('fgList');
+  if (!list) return;
+  forgeRefs = forgeCandidates();
+  if (!forgeRefs.length){ list.innerHTML = '<div class="fgMeta" style="text-align:center;padding:22px 0">没有可强化的装备</div>'; return; }
+  var html = '';
+  for (var i = 0; i < forgeRefs.length; i++){
+    var it = forgeRefs[i].it;
+    var rc = rarColor(it.rarity), nx = RARITY[it.rarity + 1];
+    var cost = forgeCostOf(it), need = forgeMatterOf(it);
+    var maxed = it.rarity >= 7;
+    var afford = player.gold >= cost && (!need || (player.matter || 0) >= need);
+    html += '<div class="fgRow">' +
+      '<div class="fgMain"><div class="fgName" style="color:' + rc + '">' + it.name +
+      '　<span class="fgMeta">Lv.' + it.level + ' · ' + forgeRefs[i].where + '</span></div>' +
+      '<div class="fgMeta">' + rarName(it.rarity) + (maxed ? '' : ' → <b style="color:' + (nx ? nx.color : '#fff') + '">' + (nx ? nx.name : '—') + '</b>') +
+      '　' + statLine(it) + '</div></div>' +
+      '<div class="fgRate">' + (maxed ? '已达最高品质' : '成功率 ' + Math.round(forgeChanceOf(it) * 100) + '%') +
+      '<br>' + Math.floor(cost) + ' 金' + (need ? ' + ' + need + ' 物质' : '') + '</div>' +
+      '<span class="fgBtn2' + (maxed || !afford ? ' dis' : '') + '" data-fg="' + i + '">' +
+      (maxed ? '已满级' : '强化') + '</span></div>';
+  }
+  list.innerHTML = html;
+  Array.prototype.forEach.call(list.querySelectorAll('[data-fg]'), function(node){
+    node.addEventListener('click', function(){
+      var idx = parseInt(node.getAttribute('data-fg'), 10);
+      var ref = forgeRefs[idx];
+      if (!ref) return;
+      forgeTry(ref);
+    });
+  });
+}
+function forgeTry(ref){
+  var it = ref.it;
+  if (!it) return;
+  if (it.rarity >= 7){ toast('「' + it.name + '」已是最高品质逆天'); return; }
+  var cost = forgeCostOf(it), need = forgeMatterOf(it);
+  if (player.gold < cost){ toast('金币不足：需要 ' + Math.floor(cost) + ' 金（现有 ' + Math.floor(player.gold) + '）', 2600); return; }
+  if (need && (player.matter || 0) < need){ toast('物质不足：不朽以上强化需要 ' + need + ' 物质（现有 ' + (player.matter || 0) + '）', 2600); return; }
+  player.gold -= cost;
+  if (need) player.matter -= need;
+  var ch = forgeChanceOf(it);
+  var oldName = rarName(it.rarity);
+  if (Math.random() < ch){
+    it.rarity = Math.min(7, it.rarity + 1);
+    rerollItemStats(it);
+    it.dur = it.maxDur || 100;
+    if (ref.where === '装备中') recompute();
+    addFx('fire', px, py, 0.7, '#ffb84a');
+    sfx('forgeok');
+    addFloat(px, py - 1, '强化成功！' + rarName(it.rarity), '#ffd479', 18);
+    toast('✨ 强化成功：' + it.name + ' ' + oldName + ' → ' + rarName(it.rarity) + '　新词条：' + statLine(it), 4200);
+  } else {
+    addFx('boom', px, py, 0.45, '#ff6b4a');
+    sfx('forgefail');
+    addFloat(px, py - 1, '强化失败', '#ff8f7a', 16);
+    toast('💥 强化失败：' + it.name + ' 保持' + oldName + '，材料已消耗（-' + Math.floor(cost) + ' 金' +
+          (need ? ' / -' + need + ' 物质' : '') + '）', 3600);
+  }
+  updateHud();
+  renderForge();
+  if (panelOpen) renderPanel();
+}
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape' && forgeOpen) closeForge();
+  if (e.key === 'Escape') closeSettings();
+});
+function drawForgeNpc(x, y, t){
+  ctx.fillStyle = 'rgba(0,0,0,.34)';
+  ctx.beginPath(); ctx.ellipse(x, y - 1, 18, 7.6, 0, 0, Math.PI * 2); ctx.fill();
+  // 铁砧
+  R(x + 10, y - 12, 16, 5, '#4a4a52');
+  R(x + 16, y - 7, 5, 6, '#3a3a42');
+  // 身体：皮围裙
+  R(x - 9, y - 32, 18, 15, '#6b3f22');
+  R(x - 9, y - 32, 18, 3, '#c98a3a');
+  R(x - 4, y - 27, 8, 11, '#8a5a30');
+  // 手臂 + 铁锤
+  R(x - 14, y - 29, 5, 9, '#e8b48a');
+  R(x - 2, y - 30, 4, 8, '#e8b48a');
+  var sw = Math.sin(t * 3.2) * 3;
+  R(x + 2, y - 38 + sw, 3, 13, '#7a5230');
+  R(x - 1, y - 40 + sw, 9, 5, '#5c5c66');
+  // 头 + 头巾
+  R(x - 7, y - 42, 14, 11, '#e8b48a');
+  R(x - 8, y - 46, 16, 5, '#7a2a22');
+  R(x - 4, y - 38, 2, 2, '#2a1a10'); R(x + 3, y - 38, 2, 2, '#2a1a10');
+  // 火星
+  var sp = (t * 3) % 1;
+  ctx.save();
+  ctx.globalAlpha = 1 - sp;
+  ctx.fillStyle = '#ffcf6a';
+  ctx.beginPath(); ctx.arc(x + 14 + sp * 8, y - 16 - sp * 12, 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 22 - sp * 6, y - 14 - sp * 9, 1.4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 function drawExchanger(x, y, t){
   ctx.fillStyle = 'rgba(0,0,0,.34)';
   ctx.beginPath(); ctx.ellipse(x, y - 1, 17, 7.4, 0, 0, Math.PI * 2); ctx.fill();
@@ -7762,6 +8541,7 @@ function repairAll(){
     if (it2) it2.dur = it2.maxDur || 100;
   }
   recompute();
+  sfx('repair');
   toast('全部修理完成（-' + total + ' 金）');
   renderNpc(); updateHud(); if (panelOpen) renderPanel();
 }
@@ -7772,6 +8552,7 @@ var KEEPER = { x: 71, y: 79 }, SAVE_NPC = { x: 84, y: 75 };   // 仓库：左墙
 var EXCH_NPC = { x: 84, y: 79 };     // 物质兑换使：右墙 中
 var TEAM_NPC = { x: 84, y: 83 };     // 战友招募：右墙 下
 var WARDROBE_NPC = { x: 71, y: 83 }; // 衣橱：左墙 下
+var FORGE_NPC = { x: 75, y: 84 };    // 强化师：安全屋左下
 var STASH_MAX = 100, SAVE_SLOTS = 10;
 var stash = [];
 for (var si0 = 0; si0 < STASH_MAX; si0++) stash.push(null);
@@ -8806,12 +9587,23 @@ function startGame(clsKey){
   buildSkillBar();
   updateHud();
   classScreen.classList.add('hide');
+  audUnlock(); audApply(); musicPlay(0, false);
   started = true;
   toast(c.name + ' 加入战场');
   if (document.body.classList.contains('touch')){
     setTimeout(function(){ toast('任意位置按住滑动即走位 · 点怪锁定 · 点地移动', 2800); }, 1500);
   }
 }
+(function(){
+  var bm = document.getElementById('abMusic'), bs2 = document.getElementById('abSfx');
+  if (bm) bm.addEventListener('click', function(){ audUnlock(); toggleMusic(); });
+  if (bs2) bs2.addEventListener('click', function(){ audUnlock(); toggleSfx(); });
+  initSettings();
+  applyBright();
+  audApply();
+  window.addEventListener('pointerdown', function(){ audUnlock(); }, { once: true });
+  window.addEventListener('keydown', function(){ audUnlock(); }, { once: true });
+})();
 Array.prototype.forEach.call(document.querySelectorAll('.card'), function(el){
   el.addEventListener('click', function(){ startGame(el.getAttribute('data-cls')); });
 });
@@ -9160,6 +9952,11 @@ function render(t){
   var wcx = isoX(WARDROBE_NPC.x, WARDROBE_NPC.y) - camX, wcy = isoY(WARDROBE_NPC.x, WARDROBE_NPC.y) - camY;
   if (wcx > -140 && wcx < W + 140 && wcy > -140 && wcy < H + 140){
     drawStallMat(wcx, wcy, 'wardrobe', t); drawWardrobeNpc(wcx, wcy, t);
+  }
+
+  var fgx = isoX(FORGE_NPC.x, FORGE_NPC.y) - camX, fgy = isoY(FORGE_NPC.x, FORGE_NPC.y) - camY;
+  if (fgx > -140 && fgx < W + 140 && fgy > -140 && fgy < H + 140){
+    drawStallMat(fgx, fgy, 'forge', t); drawForgeNpc(fgx, fgy, t);
   }
 
   for (var cli = 0; cli < collectItems.length; cli++){
