@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v105</title>
+<title>像素战斗 v120</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -1211,7 +1211,7 @@ function audNoise(o){
 var AUD_LAST = {};
 var SFX_GAP = { swing:0.055, hit:0.045, crit:0.06, shoot:0.06, cast:0.09, fire:0.09, ice:0.09,
                 thunder:0.1, dark:0.09, holy:0.12, wind:0.09, summon:0.2, heal:0.22,
-                pickup:0.05, hurt:0.13, potion:0.15 };
+                pickup:0.05, hurt:0.13, potion:0.15, superboss:1.5 };
 function sfx(name){
   if (!audioCfg.sfx || !AUD_CTX) return;
   var now = (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
@@ -1312,6 +1312,13 @@ function playSfx(n){
       audNoise({ dur:1.2, vol:0.18, type:'lowpass', f:500, f2:160 });
       audTone({ f:160, f2:90, dur:1.0, type:'square', vol:0.06, delay:0.15 });
       break;
+    case 'superboss':
+      audTone({ f:58, f2:34, dur:2.6, type:'sawtooth', vol:0.26 });
+      audTone({ f:87, f2:58, dur:2.2, type:'square', vol:0.12, delay:0.1 });
+      audNoise({ dur:2.2, vol:0.22, type:'lowpass', f:900, f2:120 });
+      arr = [233, 277, 349, 415];
+      for (i = 0; i < 4; i++) audTone({ f:arr[i], dur:1.8, type:'sawtooth', vol:0.07, delay:0.35 + i * 0.22 });
+      break;
     case 'click':
       audTone({ f:1200, dur:0.04, type:'square', vol:0.05 });
       break;
@@ -1366,27 +1373,32 @@ function sfxSkill(sk){
 
 /* ---------- 背景音乐：每张地图一套程序化配乐 ---------- */
 var MUS = [
-  { r:62, sc:[0,2,4,7,9], bpm:104, ld:'triangle', bs:'sine',     prog:[0,4,2,5], perc:'soft', lp:[0,2,4,5,4,2,1,2] },   // 1 新手草原
-  { r:57, sc:[0,3,5,7,10], bpm:80, ld:'sine',    bs:'triangle', prog:[0,5,3,4], perc:'none', lp:[0,-1,2,3,-1,4,2,-1] }, // 2 幽暗森林
-  { r:59, sc:[0,1,4,5,7,8,10], bpm:92, ld:'square', bs:'sawtooth', prog:[0,1,4,3], perc:'drum', lp:[0,2,1,4,3,2,4,1] },// 3 黄沙荒漠
-  { r:55, sc:[0,2,3,5,7,8], bpm:68, ld:'sine',    bs:'sine',     prog:[0,5,4,3], perc:'none', lp:[0,-1,-1,2,-1,3,-1,-1] }, // 4 沼泽湿地
-  { r:64, sc:[0,2,4,6,7,9], bpm:74, ld:'sine',    bs:'triangle', prog:[0,3,5,4], perc:'soft', lp:[4,2,3,5,-1,4,2,3] },  // 5 雪域高原
-  { r:53, sc:[0,2,3,5,7,8,10], bpm:112, ld:'sawtooth', bs:'square', prog:[0,3,5,4], perc:'drum', lp:[0,3,2,5,4,3,5,2] },// 6 火山熔岩
-  { r:56, sc:[0,2,3,5,7,9], bpm:84, ld:'triangle', bs:'square',  prog:[0,4,5,3], perc:'stone', lp:[0,2,3,2,4,3,2,-1] },  // 7 石头峡谷
-  { r:51, sc:[0,2,3,5,6,8,10], bpm:64, ld:'sine',  bs:'sawtooth', prog:[0,4,1,5], perc:'none', lp:[0,-1,3,-1,2,-1,4,-1] },// 8 亡灵墓园
-  { r:66, sc:[0,2,4,7,9], bpm:88, ld:'sine',      bs:'sine',     prog:[0,3,4,5], perc:'soft', lp:[4,5,2,4,3,2,4,5] },   // 9 水晶洞窟
-  { r:55, sc:[0,2,3,7,10], bpm:122, ld:'square',  bs:'sawtooth', prog:[0,2,0,3], perc:'ind', lp:[0,1,0,3,0,1,2,3] },    // 10 机械废墟
-  { r:53, sc:[0,2,3,5,7,8], bpm:98, ld:'sawtooth', bs:'square',  prog:[0,5,4,2], perc:'drum', lp:[0,2,4,2,3,4,2,1] },   // 11 血月荒原
-  { r:64, sc:[0,2,4,7,9], bpm:82, ld:'triangle',  bs:'sine',     prog:[0,4,5,3], perc:'soft', lp:[2,4,5,4,2,1,2,4] },   // 12 樱花林地
-  { r:58, sc:[0,2,4,5,7,9], bpm:70, ld:'sine',    bs:'sine',     prog:[0,3,4,5], perc:'none', lp:[0,2,-1,4,3,-1,2,-1] }, // 13 海底遗迹
-  { r:67, sc:[0,2,4,7,9], bpm:96, ld:'triangle',  bs:'triangle', prog:[0,5,3,4], perc:'soft', lp:[4,2,5,4,3,5,4,2] },   // 14 天空浮岛
-  { r:50, sc:[0,1,3,5,6,8,10], bpm:118, ld:'sawtooth', bs:'square', prog:[0,2,1,3], perc:'ind', lp:[0,1,2,1,3,2,1,0] }, // 15 熔火地狱
-  { r:61, sc:[0,2,3,5,7,10], bpm:66, ld:'sine',   bs:'sine',     prog:[0,4,3,5], perc:'none', lp:[4,-1,3,-1,2,-1,3,-1] },// 16 冰霜深渊
-  { r:57, sc:[0,2,3,5,7,9], bpm:106, ld:'triangle', bs:'square', prog:[0,3,4,5], perc:'drum', lp:[0,2,3,4,2,3,5,4] },   // 17 翡翠丛林
-  { r:60, sc:[0,2,4,5,7,9,11], bpm:90, ld:'square', bs:'sine',   prog:[0,4,5,3], perc:'stone', lp:[4,5,4,2,3,4,5,4] },  // 18 黄金神殿
-  { r:54, sc:[0,1,4,6,8,11], bpm:100, ld:'sawtooth', bs:'sine',  prog:[0,2,5,1], perc:'none', lp:[0,3,-1,2,5,-1,3,1] }, // 19 虚空裂隙
-  { r:48, sc:[0,2,3,5,7,8,10], bpm:114, ld:'sawtooth', bs:'square', prog:[0,5,3,4], perc:'drum', lp:[0,2,3,5,4,3,2,4] } // 20 龙巢终章
+  { r:64, sc:[0,2,4,7,9], bpm:132, ld:'square', bs:'triangle', prog:[0,4,5,3], perc:'bounce', arp:1, lp:[0,2,4,2,5,4,2,-1] },      // 1 新手草原
+  { r:62, sc:[0,2,3,5,7,9], bpm:118, ld:'triangle', bs:'triangle', prog:[0,5,3,4], perc:'bounce', arp:1, lp:[0,-1,2,4,3,-1,2,-1] }, // 2 幽暗森林
+  { r:60, sc:[0,2,4,5,7,9], bpm:140, ld:'square', bs:'square', prog:[0,4,5,3], perc:'bounce', arp:1, lp:[4,2,0,2,4,5,4,2] },      // 3 黄沙荒漠
+  { r:58, sc:[0,2,3,5,7,8], bpm:112, ld:'triangle', bs:'sine', prog:[0,3,4,5], perc:'soft', arp:1, lp:[0,-1,2,-1,3,2,-1,-1] },     // 4 沼泽湿地
+  { r:66, sc:[0,2,4,6,7,9], bpm:124, ld:'sine', bs:'triangle', prog:[0,4,5,3], perc:'bounce', arp:1, lp:[4,5,4,2,3,2,4,-1] },      // 5 雪域高原
+  { r:59, sc:[0,2,3,5,7,8,10], bpm:148, ld:'sawtooth', bs:'square', prog:[0,2,5,3], perc:'heavy', lp:[0,3,2,5,4,3,5,2] },          // 6 火山熔岩
+  { r:61, sc:[0,2,4,5,7,9], bpm:126, ld:'square', bs:'triangle', prog:[0,4,5,3], perc:'stone', arp:1, lp:[0,2,3,4,2,3,2,-1] },      // 7 石头峡谷
+  { r:56, sc:[0,2,3,5,6,8,10], bpm:104, ld:'sine', bs:'sawtooth', prog:[0,5,3,4], perc:'none', lp:[0,-1,2,-1,3,-1,4,-1] },         // 8 亡灵墓园
+  { r:68, sc:[0,2,4,7,9], bpm:130, ld:'sine', bs:'triangle', prog:[0,4,5,3], perc:'soft', arp:1, lp:[4,5,4,2,5,4,2,4] },           // 9 水晶洞窟
+  { r:57, sc:[0,2,3,5,7,10], bpm:152, ld:'square', bs:'square', prog:[0,2,0,3], perc:'ind', lp:[0,1,0,3,0,1,2,3] },                 // 10 机械废墟
+  { r:55, sc:[0,2,3,5,7,8], bpm:144, ld:'sawtooth', bs:'square', prog:[0,5,4,2], perc:'heavy', lp:[0,2,4,2,3,4,2,1] },              // 11 血月荒原
+  { r:65, sc:[0,2,4,7,9], bpm:128, ld:'triangle', bs:'triangle', prog:[0,4,5,3], perc:'bounce', arp:1, lp:[2,4,5,4,2,1,2,4] },      // 12 樱花林地
+  { r:60, sc:[0,2,4,5,7,9], bpm:108, ld:'sine', bs:'sine', prog:[0,3,4,5], perc:'soft', arp:1, lp:[0,2,-1,4,3,-1,2,-1] },          // 13 海底遗迹
+  { r:69, sc:[0,2,4,7,9], bpm:134, ld:'triangle', bs:'triangle', prog:[0,5,3,4], perc:'bounce', arp:1, lp:[4,2,5,4,3,5,4,2] },      // 14 天空浮岛
+  { r:52, sc:[0,1,3,5,6,8,10], bpm:154, ld:'sawtooth', bs:'square', prog:[0,2,1,3], perc:'heavy', lp:[0,1,2,1,3,2,1,0] },           // 15 熔火地狱
+  { r:63, sc:[0,2,3,5,7,10], bpm:110, ld:'sine', bs:'sine', prog:[0,4,3,5], perc:'none', arp:1, lp:[4,-1,3,-1,2,-1,3,-1] },         // 16 冰霜深渊
+  { r:64, sc:[0,2,4,5,7,9], bpm:136, ld:'triangle', bs:'square', prog:[0,3,4,5], perc:'bounce', arp:1, lp:[0,2,3,4,2,3,5,4] },      // 17 翡翠丛林
+  { r:62, sc:[0,2,4,5,7,9,11], bpm:122, ld:'square', bs:'sine', prog:[0,4,5,3], perc:'stone', arp:1, lp:[4,5,4,2,3,4,5,4] },        // 18 黄金神殿
+  { r:54, sc:[0,1,4,6,8,11], bpm:118, ld:'sawtooth', bs:'sine', prog:[0,2,5,1], perc:'none', lp:[0,3,-1,2,5,-1,3,1] },              // 19 虚空裂隙
+  { r:50, sc:[0,2,3,5,7,8,10], bpm:150, ld:'sawtooth', bs:'square', prog:[0,5,3,4], perc:'heavy', lp:[0,2,3,5,4,3,2,4] }            // 20 龙巢终章
 ];
+/* 战斗配乐：普通 BOSS 紧张 / 超级 BOSS 压迫 */
+var MUS_BOSS = { r:52, sc:[0,2,3,5,6,8,10], bpm:146, ld:'sawtooth', bs:'square', prog:[0,1,4,3], perc:'heavy', gain:1.15,
+                 lp:[0,2,3,1,4,3,2,0], drone:1 };
+var MUS_SUPER = { r:38, sc:[0,1,3,5,6,8,10], bpm:162, ld:'sawtooth', bs:'square', prog:[0,1,0,4], perc:'heavy', gain:1.35,
+                  lp:[0,1,3,0,4,3,1,0], drone:1, arp:1 };
 var MUS_TOWER = { r:46, sc:[0,2,3,5,7,8,10], bpm:86, ld:'sine', bs:'sawtooth', prog:[0,4,5,3], perc:'stone', lp:[0,2,-1,3,4,-1,2,3] };
 var AUD_MUS = { on:false, key:'', cfg:null, step:0, nextT:0, timer:null };
 function musicPlay(idx, isTower){
@@ -1401,10 +1413,39 @@ function musicPlay(idx, isTower){
   AUD_MUS.on = true;
   if (!AUD_MUS.timer) AUD_MUS.timer = setInterval(musicTick, 55);
 }
+function musicPlayCfg(key, cfg){
+  if (!audioCfg.music){ AUD_MUS.key = key; AUD_MUS.on = false; return; }
+  if (!audInit()) return;
+  if (AUD_MUS.on && AUD_MUS.key === key) return;
+  AUD_MUS.key = key;
+  AUD_MUS.cfg = cfg;
+  AUD_MUS.step = 0;
+  AUD_MUS.nextT = AUD_CTX.currentTime + 0.12;
+  AUD_MUS.on = true;
+  if (!AUD_MUS.timer) AUD_MUS.timer = setInterval(musicTick, 55);
+}
+var bossMusicT = 0, bossMusMode = '';
+function bossMusicTick(dt){
+  bossMusicT -= dt;
+  if (bossMusicT > 0) return;
+  bossMusicT = 0.7;
+  var sup = false, bos = false;
+  for (var i = 0; i < mobs.length; i++){
+    var m = mobs[i];
+    if (m.dead || !m.boss) continue;
+    if (m.isSuper) sup = true; else bos = true;
+  }
+  var want = sup ? 'super' : (bos ? 'boss' : '');
+  if (want === bossMusMode) return;
+  bossMusMode = want;
+  if (want === 'super') musicPlayCfg('superboss', MUS_SUPER);
+  else if (want === 'boss') musicPlayCfg('bossfight', MUS_BOSS);
+  else if (AUD_MUS.key === 'superboss' || AUD_MUS.key === 'bossfight') musicPlay(towerMode ? -1 : mapIndex, towerMode);
+}
 function musicStop(){ AUD_MUS.on = false; }
 function musicTick(){
   if (!AUD_CTX || !AUD_MUS.on || !AUD_MUS.cfg) return;
-  var cfg = AUD_MUS.cfg, sd = 60 / cfg.bpm / 2;
+  var cfg = AUD_MUS.cfg, sd = 60 / cfg.bpm / 2, gm = cfg.gain || 1;
   while (AUD_MUS.nextT < AUD_CTX.currentTime + 0.4){
     var n = AUD_MUS.step, at = AUD_MUS.nextT;
     var bar = Math.floor(n / 8);
@@ -1414,13 +1455,13 @@ function musicTick(){
     if (n % 8 === 0){                       // 铺底和弦
       var chord = [dn(deg), dn(deg + 2), dn(deg + 4)];
       for (var c = 0; c < 3; c++)
-        audTone({ mus:1, at:at, f:m2f(cfg.r + chord[c] - 12), dur:sd * 7.4, type:'sine', vol:0.05, atk:0.35 });
+        audTone({ mus:1, at:at, f:m2f(cfg.r + chord[c] - 12), dur:sd * 7.4, type:'sine', vol:0.05 * gm, atk:0.35 });
     }
     if (n % 8 === 0 || n % 8 === 4)         // 低音
-      audTone({ mus:1, at:at, f:m2f(cfg.r - 24 + dn(deg)), dur:sd * 3.2, type:cfg.bs, vol:0.11, atk:0.02 });
+      audTone({ mus:1, at:at, f:m2f(cfg.r - 24 + dn(deg)), dur:sd * 3.2, type:cfg.bs, vol:0.11 * gm, atk:0.02 });
     var li = cfg.lp[n % 8];                 // 旋律
     if (li >= 0)
-      audTone({ mus:1, at:at, f:m2f(cfg.r + dn(li + 2)), dur:sd * 1.7, type:cfg.ld, vol:0.075, atk:0.015 });
+      audTone({ mus:1, at:at, f:m2f(cfg.r + dn(li + 2)), dur:sd * 1.7, type:cfg.ld, vol:0.075 * gm, atk:0.015 });
     var p = cfg.perc;
     if (p !== 'none'){
       if (n % 8 === 0 || (p === 'drum' && n % 8 === 6) || (p === 'ind' && n % 8 === 4))
@@ -1434,6 +1475,14 @@ function musicTick(){
       if (p === 'drum' && n % 2 === 1)
         audTone({ mus:1, at:at, f:5200, dur:0.03, type:'triangle', vol:0.015, atk:0.002 });
     }
+    if (cfg.arp && n % 2 === 1)             // 宝可梦式跳跃琶音
+      audTone({ mus:1, at:at, f:m2f(cfg.r + chord[n % 3] + 12), dur:sd * 0.9, type:'triangle', vol:0.045 * gm, atk:0.004 });
+    if (cfg.drone && n % 8 === 0)           // 压迫感持续低音
+      audTone({ mus:1, at:at, f:m2f(cfg.r - 24), dur:sd * 7.6, type:'sawtooth', vol:0.07 * gm, atk:0.5 });
+    if (p === 'heavy' && n % 8 === 4)
+      audTone({ mus:1, at:at, f:200, f2:90, dur:0.18, type:'square', vol:0.10 * gm, atk:0.003 });
+    if (p === 'heavy' && n % 2 === 1)
+      audTone({ mus:1, at:at, f:2600, dur:0.05, type:'square', vol:0.028 * gm, atk:0.002 });
     AUD_MUS.step++;
     AUD_MUS.nextT += sd;
     if (AUD_MUS.step > 8 * cfg.prog.length * 4) AUD_MUS.step = 0;
@@ -2586,14 +2635,14 @@ function statLabel(k, v){
 }
 
 var RARITY = [
-  { id: 0, name: '普通', color: '#cfcfc6', mul: 0.70, count: [1, 1], w: 46 },
-  { id: 1, name: '精良', color: '#6fd06f', mul: 1.00, count: [1, 2], w: 28 },
-  { id: 2, name: '稀有', color: '#5aa8ff', mul: 1.45, count: [2, 2], w: 12 },
-  { id: 3, name: '史诗', color: '#c07bff', mul: 2.05, count: [2, 3], w: 5 },
-  { id: 4, name: '传奇', color: '#ffd23f', mul: 2.85, count: [3, 3], w: 3 },
-  { id: 5, name: '神话', color: '#ff9f43', mul: 3.80, count: [3, 4], w: 1.4 },
-  { id: 6, name: '不朽', color: '#ff4a4a', mul: 5.20, count: [4, 4], w: 0.5 },
-  { id: 7, name: '逆天', color: '#ff5ad8', mul: 7.00, count: [4, 5], w: 0.15 }
+  { id: 0, name: '普通', color: '#cfcfc6', mul: 0.70, count: [1, 3], w: 46 },
+  { id: 1, name: '精良', color: '#6fd06f', mul: 1.00, count: [1, 4], w: 28 },
+  { id: 2, name: '稀有', color: '#5aa8ff', mul: 1.45, count: [2, 5], w: 12 },
+  { id: 3, name: '史诗', color: '#c07bff', mul: 2.05, count: [2, 6], w: 5 },
+  { id: 4, name: '传奇', color: '#ffd23f', mul: 2.85, count: [3, 7], w: 3 },
+  { id: 5, name: '神话', color: '#ff9f43', mul: 3.80, count: [3, 8], w: 1.4 },
+  { id: 6, name: '不朽', color: '#ff4a4a', mul: 5.20, count: [4, 9], w: 0.5 },
+  { id: 7, name: '逆天', color: '#ff5ad8', mul: 7.00, count: [5, 10], w: 0.15 }
 ];
 var SLOTS = [
   { id: 'weapon',   tag: '武器', word: '战刃' },
@@ -2700,13 +2749,29 @@ function pickAffixIdx(pool){
   for (i = 0; i < pool.length; i++){ r -= statAffixWeight(pool[i]); if (r <= 0) return i; }
   return 0;
 }
+/* 词条条数：index 越大权重越低，满条数再额外打 0.35 折 */
+function rollAffixCount(r){
+  var lo = r.count[0], hi = r.count[1], ws = [], tot = 0, i;
+  for (i = lo; i <= hi; i++){
+    var step = i - lo;
+    var w = 1 / (1 + step * 0.9);
+    if (i === hi && hi > lo) w *= 0.35;
+    ws.push(w); tot += w;
+  }
+  var rv = Math.random() * tot;
+  for (i = 0; i < ws.length; i++){
+    rv -= ws[i];
+    if (rv <= 0) return lo + i;
+  }
+  return hi;
+}
 function makeItem(rar, lv){
   var r = rar || rollRarity();
   var band = BIOMES[mapIndex];
   var level = lv || ri(band.lv0, band.lv1);
   var gmul = 0.55 + level * 0.022;
   var slot = pick(SLOTS);
-  var n = ri(r.count[0], r.count[1]);
+  var n = rollAffixCount(r);
   var pool = STAT_KEYS.slice();
   var itemStats = {};
   for (var i = 0; i < n && pool.length; i++){
@@ -3099,6 +3164,11 @@ function itemPower(it){
   }
   return s;
 }
+/* 主属性：物理职业优先看攻击，法系职业优先看魔法 */
+function primaryStat(it){
+  var k = physDmgClass() ? 'atk' : 'mag';
+  return (it && it.stats && it.stats[k]) ? it.stats[k] : 0;
+}
 // 对比身上装备：up 有提升 / dn 更差 / '' 持平或无对比
 function itemCmpState(it){
   if (!it || it.book) return '';
@@ -3106,6 +3176,9 @@ function itemCmpState(it){
   var cmp = ownerEquipped()[slotKeyFor(it)];
   if (!cmp) return 'up';
   if (itemDur(cmp) <= 0) return 'up';
+  var pa = primaryStat(it), pb = primaryStat(cmp);
+  if (pa > pb + 0.001) return 'up';          // 主属性（攻击/魔法）优先判高低
+  if (pa < pb - 0.001) return 'dn';
   var a = itemPower(it), b = itemPower(cmp);
   if (a > b + 0.001) return 'up';
   if (a < b - 0.001) return 'dn';
@@ -3902,8 +3975,8 @@ var MOB_TIER = [
   { name:'紫色',  tag:'【紫】',    hp:4.00, dmg:2.10, def:2.5, exp:6.0,  sc:1.22, drop:5.0,  col:'#c07bff', hpc:'#c07bff' },
   { name:'金色',  tag:'【金】',    hp:6.40, dmg:2.60, def:3.2, exp:10.0, sc:1.32, drop:8.0,  col:'#ffd23f', hpc:'#ffd23f' },
   { name:'红色',  tag:'【红】',    hp:9.20, dmg:3.10, def:4.0, exp:16.0, sc:1.42, drop:12.0, col:'#ff4a4a', hpc:'#ff4a4a' },
-  { name:'BOSS',  tag:'【BOSS】',  hp:26.0, dmg:3.20, def:4.6, exp:40.0, sc:1.75, drop:20.0, col:'#ffd23f', hpc:'#ff4a34' },
-  { name:'超级BOSS', tag:'【超级BOSS】', hp:52.0, dmg:4.40, def:6.0, exp:90.0, sc:1.95, drop:40.0, col:'#c07bff', hpc:'#c07bff' }
+  { name:'BOSS',  tag:'【BOSS】',  hp:26.0, dmg:3.20, def:4.6, exp:40.0, sc:2.40, drop:20.0, col:'#ffd23f', hpc:'#ff4a34' },
+  { name:'超级BOSS', tag:'【超级BOSS】', hp:52.0, dmg:4.40, def:6.0, exp:90.0, sc:3.80, drop:40.0, col:'#c07bff', hpc:'#c07bff' }
 ];
 function tierDef(i){ return MOB_TIER[i] || MOB_TIER[0]; }
 function hexA(hex, al){
@@ -4126,9 +4199,175 @@ function bumpKillTier(tier){
 }
 // 任意颜色击杀 50 只刷 BOSS；击杀 10 只 BOSS 刷超级 BOSS
 var killCount = {}, KILL_NEED = 50, bossKilled = {}, SUPER_NEED = 5;
+/* ---------- BOSS 皮肤库：10 类造型 × 20 套配色 = 200 种 ---------- */
+var BOSS_PALS = [
+  ['赤焰', '#e0563a', '#ffb648'], ['苍雷', '#5b7fe0', '#a8d8ff'], ['幽魂', '#6f6a86', '#c9c2ff'],
+  ['鎏金', '#d8a93a', '#fff0a8'], ['霜寒', '#5fa8c8', '#d8f4ff'], ['毒沼', '#6e9a4a', '#c8f07a'],
+  ['紫电', '#8b5fd0', '#e0b4ff'], ['血月', '#a83a4a', '#ff9aa8'], ['翡翠', '#3fa87a', '#a8f0c8'],
+  ['玄武', '#3a4a52', '#8aa8b0'], ['白虹', '#c8ccd2', '#ffffff'], ['墨玄', '#3a3a46', '#8f8fa4'],
+  ['朱砂', '#c8452a', '#ff9a72'], ['琥珀', '#c8862a', '#ffd88a'], ['碧落', '#3a7a9a', '#8ad8ff'],
+  ['青莲', '#7a4ac8', '#c8a8ff'], ['银霜', '#9aa8b8', '#eaf4ff'], ['炎狱', '#a8341a', '#ff6a3a'],
+  ['星辉', '#4a5a9a', '#c8d4ff'], ['虹彩', '#c85aa8', '#ffe0a8']
+];
+var BOSS_FAMS = [
+  ['wdragon', '西方巨龙'], ['edragon', '东方神龙'], ['general', '三国武将'], ['monkey', '齐天大圣'],
+  ['pig', '天蓬元帅'], ['anime', '动漫战士'], ['phoenix', '朱雀凤凰'], ['titan', '远古泰坦'],
+  ['mech', '机械守卫'], ['void', '虚空领主']
+];
+var BOSS_SKINS = (function(){
+  var out = [];
+  for (var i = 0; i < BOSS_FAMS.length; i++)
+    for (var j = 0; j < BOSS_PALS.length; j++)
+      out.push({ fam: BOSS_FAMS[i][0], fn: BOSS_FAMS[i][1], pn: BOSS_PALS[j][0],
+                 c1: BOSS_PALS[j][1], c2: BOSS_PALS[j][2],
+                 name: BOSS_FAMS[i][1] + '·' + BOSS_PALS[j][0] });
+  return out;
+})();
+function drawBossSkin(sk, ph, hit){
+  var fam = sk.fam, c = hit ? '#ffd0c2' : sk.c1, c2 = sk.c2;
+  var dk = shade(c, .62), lt = shade(c, 1.24);
+  var st = Math.sin(ph) * 2, fl = Math.sin(ph * 1.4) * 3;
+  var i, ox, oy;
+  if (fam === 'wdragon'){
+    ctx.globalAlpha = .9;
+    R(-32, -50 - fl, 17, 12, c2); R(15, -50 + fl, 17, 12, c2);
+    R(-30, -46 - fl, 13, 3, shade(c2, .7)); R(17, -46 + fl, 13, 3, shade(c2, .7));
+    R(-26, -40 - fl, 11, 2, dk); R(15, -40 + fl, 11, 2, dk);
+    R(-22, -36 - fl, 9, 2, dk); R(13, -36 + fl, 9, 2, dk);
+    ctx.globalAlpha = 1;
+    R(-12, -28, 24, 22, c); R(-12, -28, 24, 4, lt); R(-12, -8, 24, 3, dk);
+    R(-7, -25, 14, 14, shade(c, .82));            // 腹甲
+    R(-6, -24, 12, 2, lt); R(-6, -20, 12, 2, shade(c, .7)); R(-6, -16, 12, 2, lt);
+    R(-10, -27, 3, 3, lt); R(0, -24, 3, 3, lt); R(6, -19, 3, 3, lt);
+    R(-10, -6, 7, 6, dk); R(3, -6, 7, 6, dk);
+    R(-11, -5, 3, 3, '#e8e2c8'); R(8, -5, 3, 3, '#e8e2c8');
+    R(2, -46, 9, 20, c); R(2, -46, 9, 3, lt);
+    R(3, -42, 3, 2, dk); R(3, -38, 3, 2, dk);
+    R(0, -60, 18, 15, lt);
+    R(-2, -65, 5, 8, c2); R(11, -65, 5, 8, c2);
+    R(3, -55, 4, 4, '#ffe98a'); R(10, -55, 4, 4, '#ffe98a');
+    R(14, -50, 8, 5, dk); R(20, -49, 3, 2, '#ffb0b0');
+    R(-22, -20, 12, 5, c); R(-31, -24, 9, 5, c2);
+  } else if (fam === 'edragon'){
+    for (i = 0; i < 7; i++){
+      ox = -26 + i * 8; oy = -18 - Math.sin(ph * .9 + i * .7) * 7;
+      R(ox, oy, 9, 9, i % 2 ? c : lt);
+      R(ox + 2, oy + 2, 4, 4, dk);
+    }
+    R(28, -26, 13, 12, lt);
+    R(30, -32, 4, 7, c2); R(38, -32, 4, 7, c2);
+    R(33, -23, 3, 3, '#ffe98a'); R(39, -23, 3, 3, '#ffe98a');
+    R(40, -20, 10, 3, c2); R(-30, -22, 9, 4, c2);
+    R(22, -14, 7, 4, dk); R(18, -10, 7, 3, dk);
+  } else if (fam === 'general'){
+    R(-11, -22, 22, 16, c); R(-11, -22, 22, 4, lt);
+    R(-9, -8, 8, 8, dk); R(1, -8, 8, 8, dk);
+    R(-10, -38, 20, 18, c2); R(-10, -38, 20, 3, lt);
+    R(-2, -38, 4, 16, dk);
+    R(-9, -48, 18, 12, '#e8c49a');
+    R(-12, -54, 24, 8, dk); R(-2, -60, 5, 8, c2);
+    R(-6, -44, 3, 3, '#241008'); R(4, -44, 3, 3, '#241008');
+    R(-6, -40, 12, 3, dk);
+    R(14, -52, 3, 44, '#8a6a2a'); R(11, -58, 9, 8, '#dfe6ee'); R(13, -60, 5, 3, c2);
+    R(-18, -34, 6, 20, c);
+  } else if (fam === 'monkey'){
+    R(-9, -22, 18, 16, c); R(-9, -22, 18, 4, lt);
+    R(-8, -8, 7, 8, dk); R(2, -8, 7, 8, dk);
+    R(-8, -36, 16, 14, shade(c, .82));
+    R(-7, -33, 14, 10, '#e8c49a');
+    R(-9, -37, 18, 4, c2);
+    R(-6, -30, 3, 3, '#1a0f08'); R(3, -30, 3, 3, '#1a0f08');
+    R(14, -54 - Math.sin(ph) * 3, 3, 46, '#c9a227'); R(12, -58 - Math.sin(ph) * 3, 7, 6, c2);
+    R(-16, -18, 9, 4, shade(c, .8)); R(-22, -24, 7, 4, c);
+  } else if (fam === 'pig'){
+    R(-12, -24, 24, 18, c); R(-12, -24, 24, 4, lt);
+    R(-9, -8, 8, 8, dk); R(2, -8, 8, 8, dk);
+    R(-11, -40, 22, 16, shade(c, 1.1));
+    R(-17, -42, 8, 12, c2); R(10, -42, 8, 12, c2);
+    R(-6, -32, 13, 9, '#f0a8b8'); R(-3, -30, 2, 2, '#8a3a48'); R(3, -30, 2, 2, '#8a3a48');
+    R(-5, -26, 3, 2, '#fff');
+    R(13, -46 + Math.sin(ph) * 2, 3, 38, '#8a6a2a'); R(10, -50 + Math.sin(ph) * 2, 9, 5, c2);
+    R(6, -18, 6, 3, dk);
+  } else if (fam === 'anime'){
+    ctx.globalAlpha = .30 + .12 * Math.sin(ph * 2);
+    R(-16, -46, 32, 44, c2);
+    ctx.globalAlpha = 1;
+    R(-8, -20, 16, 14, c); R(-8, -20, 16, 3, lt);
+    R(-7, -8, 6, 8, dk); R(1, -8, 6, 8, dk);
+    R(-8, -34, 16, 15, '#e8c49a');
+    R(-10, -40, 4, 8, shade(c, .5)); R(-4, -43, 4, 11, c2);
+    R(1, -43, 4, 11, c2); R(6, -40, 4, 9, shade(c, .5));
+    R(-5, -30, 3, 3, '#1a2850'); R(3, -30, 3, 3, '#1a2850');
+    R(12, -30 + st, 6, 6, c2);
+    R(-16, -26 - st, 6, 6, c2);
+  } else if (fam === 'phoenix'){
+    ctx.globalAlpha = .92;
+    R(-34, -50 - fl, 20, 12, c2); R(14, -50 + fl, 20, 12, c2);
+    R(-32, -46 - fl, 16, 2, shade(c2, .68)); R(16, -46 + fl, 16, 2, shade(c2, .68));
+    R(-28, -40 - fl, 12, 18, shade(c2, .82)); R(16, -40 + fl, 12, 18, shade(c2, .82));
+    R(-26, -36 - fl, 8, 2, dk); R(18, -36 + fl, 8, 2, dk);
+    R(-24, -30 - fl, 7, 2, dk); R(17, -30 + fl, 7, 2, dk);
+    ctx.globalAlpha = 1;
+    R(-10, -30, 20, 20, c); R(-10, -30, 20, 4, lt);
+    R(-6, -44, 12, 14, lt);
+    R(-2, -50, 4, 6, c2);
+    R(-4, -39, 3, 3, '#1a0a0a'); R(3, -39, 3, 3, '#1a0a0a');
+    R(-6, -34, 5, 3, '#ffd23f');
+    R(-14, -10, 3, 12, c2); R(-4, -8, 3, 14, c); R(6, -8, 3, 12, c2);
+  } else if (fam === 'titan'){
+    R(-16, -30, 32, 22, c); R(-16, -30, 32, 5, lt); R(-16, -9, 32, 3, dk);
+    R(-13, -24, 26, 2, shade(c, .78)); R(-13, -18, 26, 2, shade(c, .78));
+    R(-2, -30, 4, 20, shade(c, .8)); R(-13, -14, 26, 3, dk);
+    R(-9, -26, 5, 5, c2); R(4, -26, 5, 5, c2);
+    R(-13, -7, 10, 7, dk); R(4, -7, 10, 7, dk);
+    R(-22, -28, 7, 20, dk); R(16, -28, 7, 20, dk);
+    R(-10, -38, 20, 10, '#e8c49a');
+    R(-12, -42, 24, 5, shade(c, .5));
+    R(-7, -34, 4, 3, '#ffcf4a'); R(4, -34, 4, 3, '#ffcf4a');
+    R(-4, -28, 8, 4, c2);
+  } else if (fam === 'mech'){
+    R(-13, -30, 26, 22, c); R(-13, -30, 26, 4, lt);
+    R(-13, -30, 26, 2, c2); R(-13, -9, 26, 2, c2);
+    R(-9, -7, 7, 7, dk); R(3, -7, 7, 7, dk);
+    R(-16, -28, 4, 16, dk); R(13, -28, 4, 16, dk);
+    R(-8, -38, 16, 9, shade(c, .8));
+    ctx.globalAlpha = .75 + .25 * Math.sin(ph * 3);
+    R(-4, -34, 9, 3, c2);
+    ctx.globalAlpha = 1;
+    R(-1, -44, 2, 7, dk); R(-3, -46, 6, 3, c2);
+    ctx.globalAlpha = .28 + .16 * Math.sin(ph * 2);
+    R(-6, -22, 12, 8, c2);
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.globalAlpha = .9;
+    R(-9, -34, 18, 28, c);                       // 长袍
+    R(-9, -12, 18, 3, dk); R(-9, -22, 18, 2, shade(c, .8));
+    R(-12, -33, 6, 12, shade(c, .72)); R(6, -33, 6, 12, shade(c, .72));   // 肩甲
+    R(-12, -33, 6, 2, lt); R(6, -33, 6, 2, lt);
+    R(-9, -36, 18, 5, shade(c, 1.2));            // 披肩
+    ctx.globalAlpha = 1;
+    R(-8, -44, 16, 10, dk);                      // 兜帽
+    R(-6, -41, 12, 6, '#12101a');
+    ctx.globalAlpha = .9;
+    R(-4, -25, 8, 8, shade(c, .5));              // 胸口核心
+    R(-3, -24, 6, 6, c2);
+    R(-1, -22, 2, 2, '#ffffff');
+    ctx.globalAlpha = 1;
+    R(-13, -20, 4, 12, shade(c, .65)); R(9, -20, 4, 12, shade(c, .65));    // 爪
+    R(-14, -10, 5, 3, c2); R(9, -10, 5, 3, c2);
+    ctx.globalAlpha = .9 + .1 * Math.sin(ph * 4);
+    R(-5, -42, 3, 3, c2); R(3, -42, 3, 3, c2);
+    ctx.globalAlpha = 1;
+    for (i = 0; i < 3; i++){
+      ox = -12 + i * 9; oy = -8 + Math.sin(ph * 1.2 + i) * 3;
+      R(ox, oy, 3, 10, shade(c, .8)); R(ox - 2, oy + 9, 5, 3, c2);
+    }
+    R(12, -30 + st, 4, 16, shade(c, .6));
+  }
+}
 function spawnBoss(kind){
-  sfx('boss');
   var isSuper = (kind === 2);
+  sfx(isSuper ? 'superboss' : 'boss');
   var band = BIOMES[mapIndex];
   var lv = Math.min(200, band.lv1 + (isSuper ? 5 : 2));
   var spot = null, bestSpot = null, bestD = 1e9;
@@ -4143,11 +4382,12 @@ function spawnBoss(kind){
   }
   if (!spot) spot = bestSpot;
   if (!spot) return;
+  var sk = BOSS_SKINS[ri(0, BOSS_SKINS.length - 1)];
   var m = { x: spot.x, y: spot.y, hx: spot.x, hy: spot.y, level: lv, vx: 0, vy: 0, t: 1,
             phase: 0, hit: 0, atkCd: 0, focusPlayer: false, aggro: true,
             returning: false, dead: false, respawn: 99999,
-            name: (isSuper ? '超级·' : '') + bossName(mapIndex),
-            arch: 'demon', col: isSuper ? '#c07bff' : '#ffd23f',
+            name: (isSuper ? '超级·' : '') + sk.name,
+            arch: 'boss', skin: sk, col: sk.c1, col2: sk.c2,
             boss: true, isSuper: isSuper, hunter: false, aggroR: 200,
             chase: true, spdMul: 1.2,          // 全图追击 + 移速 +20%
             skCd: 3.0, castT: 0, castSkill: null };
@@ -6536,7 +6776,8 @@ function drawMob(o){
   ctx.translate(0, -Math.abs(Math.sin(o.phase)) * 1.4);
   var c = o.col, T = o.arch;
   if (o.tier > 0) c = mixHex(o.col, tierDef(o.tier).col, 0.5);
-  if (T === 'human') drawMONHuman(0, 0, c, o.phase, hit);
+  if (T === 'boss' && o.skin) drawBossSkin(o.skin, o.phase, hit);
+  else if (T === 'human') drawMONHuman(0, 0, c, o.phase, hit);
   else if (T === 'skel') drawMONBone(0, 0, c, o.phase, hit);
   else if (T === 'beast') drawMONBeast(0, 0, c, o.phase, hit);
   else if (T === 'bug') drawMONBug(0, 0, c, o.phase, hit);
@@ -6548,9 +6789,34 @@ function drawMob(o){
   else drawMONDemon(0, 0, c, o.phase, hit);
   ctx.restore();
 
+  if (o.isSuper){                       // 超级BOSS：彩虹流光边框（贴轮廓 + 脚下彩虹光环）
+    var hb = (o.phase * 52) % 360;
+    var bwid = 21 * sc, bhgt = 27 * sc;
+    var bx0 = sx - bwid, by0 = sy - bhgt - 8 * sc;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    var grd = ctx.createLinearGradient(bx0, by0 + bhgt * 2, bx0 + bwid * 2, by0);
+    for (var gk = 0; gk <= 6; gk++)
+      grd.addColorStop(gk / 6, 'hsl(' + ((hb + gk * 60) % 360) + ',100%,64%)');
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = grd;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx0, by0, bwid * 2, bhgt * 2 + 8 * sc, 6 * sc);
+    else ctx.rect(bx0, by0, bwid * 2, bhgt * 2 + 8 * sc);
+    ctx.stroke();
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'hsl(' + ((hb + 180) % 360) + ',100%,72%)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy - 2, 22 * sc, 9 * sc, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   var topY = sy - (26 * sc + 14);
   if (o.hpRatio < 1 || o.tier > 0){
-    var bw = o.boss ? 62 : 32, bh = o.boss ? 5 : 3;
+    var bw = o.isSuper ? 132 : (o.boss ? 96 : 32), bh = o.boss ? 6 : 3;
     var bx = sx - bw / 2, by = topY;
     ctx.fillStyle = 'rgba(0,0,0,.72)';
     ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
@@ -9191,7 +9457,7 @@ function forgeChanceOf(it){ return FORGE_RATE[it.rarity] || 0; }
 function rerollItemStats(it){
   var r = RARITY[it.rarity];
   var gmul = 0.55 + it.level * 0.022;
-  var n = ri(r.count[0], r.count[1]);
+  var n = rollAffixCount(r);
   var pool = STAT_KEYS.slice();
   it.stats = {};
   for (var i = 0; i < n && pool.length; i++){
@@ -9469,6 +9735,7 @@ function guideHtml(idx){
       '<tr><td>复活</td><td>人物站到墓碑上满 <em>3 秒</em> 复活，队友以 50% 血量起身；读条中被打断会清零重来</td></tr>' +
       '<tr><td>走远</td><td>离墓碑超过 25 格（如换图、爬塔失败回城）队友自动归队复活，30% 血量</td></tr>' +
       '<tr><td>闪避</td><td>队友有 <em>50%</em> 概率闪避 BOSS 技能与怪物子弹（短距侧闪，1.4 秒冷却）</td></tr>' +
+      '<tr><td>背包满</td><td>挂机时背包满 500 件 会自动回城（塔内则退出塔）、走到商人身边自动回收并自动修理；<em>回收只给半价</em>、<em>自动修理按 2 倍收费</em>，处理完继续挂机</td></tr>' +
       '<tr><td>挂机</td><td>挂机模式下队友倒地 <em>30 秒</em>后自动被救起（50% 血量），无需站墓碑</td></tr>' +
       '<tr><td>队友装备</td><td>给队友穿的装备属性全部生效：攻击 / 魔法、生命上限、防御减伤（上限 60%）、增伤、暴击、吸血、回血回蓝</td></tr>' +
       '</table>' +
@@ -11093,8 +11360,81 @@ function tickHangTower(){
     }
   } else towerHangStuck = 0;
 }
+/* ---------- 挂机背包满：自动回城 → 自动回收 → 自动修理 ---------- */
+var hangTownPhase = 0;        // 0 无 / 1 回城后走向商人
+var HANG_SELL_MUL = 0.5;      // 挂机回收收益减半
+var HANG_REPAIR_MUL = 2;      // 挂机自动修理价格翻倍
+function startHangTown(){
+  hangTownPhase = 1;
+  hangTarget = null; targetMob = null; hangLoot = null;
+  hangPath = null; hangPathGoal = null; moveTarget = null; casting = null;
+  if (towerMode){
+    exitTower();
+    setHang(true, true);      // 出塔会关挂机，这里重新打开，回城流程继续
+  } else if (!isSafe(px, py)){
+    addFx('summon', px, py, 0.8, '#8fd6ff');
+    px = SPAWN.x; py = SPAWN.y;
+    for (var i = 0; i < pets.length; i++){
+      pets[i].x = px + (i ? -1.1 : 1.1); pets[i].y = py + 0.9;
+    }
+    addFx('summon', px, py, 0.9, '#ffffff');
+  }
+  toast('背包已满：自动回城回收 + 修理（回收收益减半 / 修理费翻倍）', 3400);
+}
+function tickHangTown(){
+  var md = Math.hypot(px - NPC.x, py - NPC.y);
+  if (md > 1.7){
+    hangTarget = null; targetMob = null;
+    walkAlong(NPC.x, NPC.y + 1);
+    return;
+  }
+  walkAlong(px, py);
+  hangAutoDeal();
+  hangTownPhase = 0;
+}
+function hangAutoDeal(){
+  var list = sellableItems(), i, sold = 0, gained = 0;
+  for (i = 0; i < list.length; i++){ sold++; gained += Math.round(sellPrice(list[i]) * HANG_SELL_MUL); }
+  if (sold){
+    bag = bag.filter(function(it){ return list.indexOf(it) < 0; });
+    player.gold += gained;
+    toast('挂机回收 ' + sold + ' 件装备（收益减半）＋' + comma(gained) + ' 金', 3000);
+  } else {
+    toast('背包里没有可回收的装备（检查一键售卖的品质勾选）', 2800);
+  }
+  var total = 0, cnt = 0;
+  for (var k = 0; k < EQUIP_KEYS.length; k++){
+    var it2 = equipped[EQUIP_KEYS[k].k];
+    if (!it2) continue;
+    if ((it2.maxDur || 100) - itemDur(it2) <= 0) continue;
+    total += (it2.level || 1) * 100 * HANG_REPAIR_MUL; cnt++;
+  }
+  if (cnt){
+    if (player.gold >= total){
+      player.gold -= total;
+      for (var k2 = 0; k2 < EQUIP_KEYS.length; k2++){
+        var e3 = equipped[EQUIP_KEYS[k2].k];
+        if (e3) e3.dur = e3.maxDur || 100;
+      }
+      sfx('repair');
+      toast('挂机自动修理 ' + cnt + ' 件（费用翻倍）－' + comma(total) + ' 金', 3200);
+    } else {
+      toast('金币不足，挂机自动修理跳过（需要 ' + comma(total) + ' 金）', 3000);
+    }
+  }
+  recompute(); updateHud();
+  if (panelOpen) renderPanel();
+  if (storeOpen) renderStore();
+  if (npcOpen) renderNpc();
+  if (bag.length >= BAG_MAX){
+    setHang(false);
+    toast('背包仍然已满，挂机已停止', 3200);
+  }
+}
 function tickHang(){
   if (!autoHang || portalOpen || npcOpen || storeOpen) return;
+  if (hangTownPhase > 0){ tickHangTown(); return; }
+  if (bag.length >= BAG_MAX){ startHangTown(); return; }
   if (towerMode){ tickHangTower(); return; }
   if (player.hp < player.maxHp * 0.4 && potSlots[0]) usePotion('hp');
   if (player.mp < player.maxMp * 0.2 && potSlots[1]) usePotion('mp');
@@ -11466,6 +11806,7 @@ function loop(now){
 
 function update(dt){
   if (!started){ updateMobsIdle(dt); return; }
+  bossMusicTick(dt);
 
   // 每 60 秒自动存档一次（写入上次使用的栏位）
   autoSaveT -= dt;
@@ -11877,7 +12218,7 @@ function render(t){
     list.push({ d: m.x + m.y, kind: 'mob', sx: mx, sy: my,
                 phase: m.phase, mv: !!(m.vx || m.vy), hit: m.hit,
                 hpRatio: m.hp / m.maxHp, isTarget: targetMob === m, level: m.level,
-                name: m.name, arch: m.arch, col: m.col, sc: m.sc || 1,
+                name: m.name, arch: m.arch, col: m.col, skin: m.skin, sc: m.sc || 1,
                 tier: m.tier || 0, boss: !!m.boss, isSuper: !!m.isSuper });
   }
   for (var pi = 0; pi < pets.length; pi++){
