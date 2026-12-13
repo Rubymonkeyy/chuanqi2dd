@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v136</title>
+<title>像素战斗 v140</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -328,6 +328,8 @@ border:1px solid #6a5520;border-radius:4px;outline:none;text-align:center;letter
 .sbtn{margin-top:12px;text-align:center;font-size:12px;padding:7px;border-radius:5px;cursor:pointer;
   border:1px solid rgba(220,190,120,.4);color:#e8c67c;background:rgba(40,30,16,.55);letter-spacing:1px}
 .sbtn:hover{background:rgba(70,52,24,.8)}
+.sbtnDanger{border-color:rgba(220,110,110,.55);color:#ffb8b8;background:rgba(90,30,30,.35)}
+.sbtnDanger:hover{background:rgba(140,50,50,.6);color:#ffe0e0}
 .csGame{font-size:34px;letter-spacing:12px;color:#ffd88a;font-weight:700;margin:30px 0 6px;
   text-shadow:0 2px 0 #000,0 0 26px rgba(255,190,80,.5)}
 @media (max-width:760px){#audioBar{bottom:92px;left:10px;flex-direction:column}
@@ -828,6 +830,7 @@ body.touch #colBtn{top:248px}
     <div class="srow"><label>画面亮度</label><input type="range" id="setBright" min="50" max="160" step="5"><b id="setBrightV">100%</b></div>
     <div class="stip">拖动即时生效，设置自动保存；也可用 K / N 键快速开关音乐与音效</div>
     <div class="sbtn" id="setReset">恢复默认</div>
+    <div class="sbtn sbtnDanger" id="setExit">返回选择人物</div>
   </div>
 </div>
 <div id="buffBar"></div>
@@ -1731,6 +1734,32 @@ function closeSettings(){
   var w = document.getElementById('setWrap');
   if (w) w.classList.remove('on');
 }
+function exitToClassSelect(){
+  if (!started) return;
+  try { setHang(false, true); } catch (e) {}
+  var slot = lastSaveSlot > 0 ? lastSaveSlot : 1;
+  try { writeSlot(slot, true); } catch (e2) {}
+  started = false;
+  autoHang = false;
+  closeSettings();
+  [-1].forEach(function(){});
+  // 关闭所有面板
+  var ids = ['panel','storePanel','exchPanel','wardrobePanel','talWrap','forgePanel','reforgePanel',
+             'teamPanel','lotteryPanel','savePanel','bestiaryPanel','portalPanel','towerPanel'];
+  for (var i = 0; i < ids.length; i++){
+    var el = document.getElementById(ids[i]);
+    if (el) el.classList.remove('on');
+  }
+  panelOpen = false; storeOpen = false; npcOpen = false; teamOpen = false;
+  wardrobeOpen = false; forgeOpen = false; reforgeOpen = false; towerOpen = false;
+  talOpen = false; lotOpen = false; exchOpen = false;
+  towerMode = false; towerFloor = 0; towerPortal = null;
+  casting = null; targetMob = null; moveTarget = null; pendingNpc = null;
+  try { hideSkillTip(); } catch (e3) {}
+  classScreen.classList.remove('hide');
+  try { renderClassSaves(); } catch (e4) {}
+  toast('已返回选择人物界面（进度已自动存档到栏位 ' + slot + '）', 2600);
+}
 function initSettings(){
   var btn = document.getElementById('abSet');
   if (btn) btn.addEventListener('click', function(){ audUnlock(); openSettings(); });
@@ -1759,6 +1788,14 @@ function initSettings(){
   if (br) br.addEventListener('input', function(){
     GAME_SET.bright = this.value / 100;
     applyBright(); audSave(); syncSetUI();
+  });
+  var ex = document.getElementById('setExit');
+  if (ex) ex.addEventListener('click', function(){
+    if (!started){ toast('还没开始游戏'); return; }
+    var slot = lastSaveSlot > 0 ? lastSaveSlot : 1;
+    askConfirm('返回选择人物界面？<br>当前进度会<b>自动存到栏位 ' + slot + '</b>，之后可以继续游戏。', function(){
+      exitToClassSelect();
+    });
   });
   var rs = document.getElementById('setReset');
   if (rs) rs.addEventListener('click', function(){
@@ -3743,14 +3780,17 @@ function talReset(){
   });
 }
 function ensureTalDom(){
-  if (document.getElementById('talWrap')) return;
+  var _w0 = document.getElementById('talWrap'), _b0 = document.getElementById('talBtn');
+  if (_w0 && _b0) return;                              // 都在就不重复建
+  if (!_w0){                                           // 面板缺失：建样式 + 面板
   var css = document.createElement('style');
   css.textContent =
-    '#talBtn{position:fixed;right:16px;top:156px;z-index:40;pointer-events:auto;cursor:pointer;font-size:12px;' +
+    '#talBtn{position:fixed;right:16px;top:156px;z-index:60;pointer-events:auto;cursor:pointer;font-size:12px;' +
     'padding:8px 13px;border-radius:4px;border:1px solid rgba(200,166,94,.5);background:rgba(22,16,10,.86);' +
     'color:#e8c67c;letter-spacing:1px;font-family:inherit;backdrop-filter:blur(4px)}' +
     '#talBtn:hover{background:rgba(40,30,16,.95)}' +
     '#talBtn b{color:#ffd479}' +
+    '#classScreen:not(.hide) ~ #talBtn{display:none!important}' +   // 选择人物界面时藏起天赋按钮
     '#talWrap{position:fixed;inset:0;z-index:69;display:none;align-items:center;justify-content:center;' +
     'background:rgba(3,6,10,.86);padding:10px}' +
     '#talWrap.on{display:flex}' +
@@ -3799,10 +3839,6 @@ function ensureTalDom(){
     '<div class="talSub" id="talSub"></div></div><div class="talBody" id="talBody"></div>' +
     '<div class="talFoot"><button id="talResetBtn">重置天赋</button><button id="talCloseBtn">关闭 · T</button></div></div>';
   document.body.appendChild(wrap);
-  var btn = document.createElement('button');
-  btn.id = 'talBtn'; btn.className = 'ui'; btn.textContent = '天赋 · T';
-  document.body.appendChild(btn);
-  btn.addEventListener('click', function(){ if (started) toggleTal(); });
   document.getElementById('talCloseBtn').addEventListener('click', closeTal);
   document.getElementById('talResetBtn').addEventListener('click', talReset);
   wrap.addEventListener('click', function(e){ if (e.target === wrap) closeTal(); });
@@ -3810,6 +3846,14 @@ function ensureTalDom(){
     var b = e.target;
     if (b && b.getAttribute && b.getAttribute('data-tal')) talSpend(b.getAttribute('data-tal'));
   });
+  }
+  if (!_b0){                                           // 按钮缺失：单独补一个
+    var btn = document.createElement('button');
+    btn.id = 'talBtn'; btn.className = 'ui'; btn.textContent = '天赋 · T';
+    document.body.appendChild(btn);
+    btn.addEventListener('click', function(){ if (started) toggleTal(); });
+    if (document.getElementById('talTitle')) renderTal();
+  }
 }
 function openTal(){
   ensureTalDom();
@@ -5435,6 +5479,60 @@ function moveMobToward(m, tx, ty, sp, dt){
   return false;
 }
 
+/* v140：近战怪冲刺（撞击 → 命中 → 回位） */
+function mobMeleeDamage(m, tgt, tIsPlayer){
+  var dmg = Math.round((m.dmg || (4 + m.level * 1.2)) * rnd(0.92, 1.08));
+  if (tIsPlayer){
+    dmg = mobHitPlayer(m, dmg);
+    dmg = applyShield(dmg);
+    if (myPassive) addSkillExp(myPassive.id, 1);
+    player.hp -= dmg;
+    if (dmg > 0) addFloat(px, py, '-' + dmg, '#ff6b5e', 15);
+    addFx('slash', px, py, 0.25, '#ff6b5e');
+    sfx('hurt');
+    if (player.hp <= 0) onPlayerDeath();
+  } else if (tgt && tgt.pet){
+    if (pets.indexOf(tgt.pet) < 0) return 0;
+    var petDmg = Math.round(dmg * petMeleeMul(tgt.pet));
+    tgt.pet.hp -= petDmg;
+    addFloat(tgt.pet.x, tgt.pet.y, '-' + petDmg, '#ff7a6a', 13);
+    if (tgt.pet.hp <= 0) removePet(tgt.pet);
+  } else if (tgt && tgt.ally){
+    if (tgt.ally.dead) return 0;
+    hurtAlly(tgt.ally, dmg);
+  }
+  return dmg;
+}
+function mobLungeStart(m, tgt, tIsPlayer){
+  var dx = tgt.x - m.x, dy = tgt.y - m.y, dl = Math.hypot(dx, dy) || 1;
+  var reach = Math.max(0.55, dl - 0.6);           // 停在贴身位置
+  m.lunge = { st: 0, t: 0, dur: 0.16, x0: m.x, y0: m.y,
+              tx: m.x + dx / dl * reach, ty: m.y + dy / dl * reach,
+              tgt: tgt, toPlayer: tIsPlayer, hit: false };
+}
+function mobLungeTick(m, dt){
+  var L = m.lunge;
+  L.t += dt;
+  var p = Math.min(1, L.t / L.dur);
+  if (L.st === 0){
+    var e = 1 - (1 - p) * (1 - p);                // 冲出去加速
+    m.x = L.x0 + (L.tx - L.x0) * e;
+    m.y = L.y0 + (L.ty - L.y0) * e;
+    m.vx = (L.tx - L.x0); m.vy = (L.ty - L.y0);
+    if (p >= 1){
+      mobMeleeDamage(m, L.tgt, L.toPlayer);       // 撞上那一刻结算
+      L.st = 1; L.t = 0; L.dur = 0.26;
+      L.bx = m.x; L.by = m.y;
+      addFx('boom', m.x, m.y, 0.22, '#ffb0a0');
+    }
+  } else {
+    var e2 = 1 - (1 - p) * (1 - p);               // 弹回原位
+    m.x = L.bx + (L.x0 - L.bx) * e2;
+    m.y = L.by + (L.y0 - L.by) * e2;
+    m.vx = 0; m.vy = 0;
+    if (p >= 1){ m.x = L.x0; m.y = L.y0; m.lunge = null; }
+  }
+}
 function updateMobs(dt){
   navBudget = 4;
   for (var i = 0; i < mobs.length; i++){
@@ -5469,11 +5567,12 @@ function updateMobs(dt){
     if (m.shotCd > 0) m.shotCd -= dt;
     if (m.ranged === undefined)     // 40% 怪物拿远程，其余近战
       m.ranged = hash(m.hx || m.x, m.hy || m.y, (m.level || 1) * 3.7) < 0.40;
-    if (m.aggroR === undefined) m.aggroR = m.ranged ? 6.8 : 4.6;
+    if (m.aggroR === undefined) m.aggroR = m.ranged ? 11 : 7;   // v140：警戒范围加大（远程看得更远）
     if (m.stun > 0){
       m.stun -= dt; m.vx = 0; m.vy = 0; m.aggro = false;
       continue;
     }
+    if (m.lunge){ mobLungeTick(m, dt); continue; }     // v140：冲刺/回位期间不跑其它 AI
     m.phase += dt * (m.aggro ? 11 : 6);
     if (m.hunter && m.tLife !== undefined){
       m.tLife -= dt;
@@ -5534,7 +5633,7 @@ function updateMobs(dt){
       m.aggro = true;
       m.focusPlayer = tIsPlayer;
       var atkR = m.boss ? 1.9 : 1.0;        // 近战必须贴身（1 格内）才造成伤害
-      var shootR = 6.4;                     // 远程怪射程
+      var shootR = 7.2;                     // 远程怪射程
       var rangedHere = !!m.ranged && !m.boss;   // 远程怪对人物和召唤物都打子弹
       var inShoot = rangedHere && td <= shootR;
       var tooClose = rangedHere && td < 2.4;   // 贴太近会往后退
@@ -5565,26 +5664,10 @@ function updateMobs(dt){
       }
       if (rangedHere && inShoot && m.shotCd <= 0 && m.atkCd <= 0){
         mobShoot(m, tgt, tIsPlayer);
-      } else if (!tooClose && m.atkCd <= 0 && td <= atkR + 0.02){
+      } else if (!tooClose && m.atkCd <= 0 && td <= atkR + 2.6){
         m.atkCd = 1.5;
-        var dmg = Math.round((m.dmg || (4 + m.level * 1.2)) * rnd(0.92, 1.08));
-        if (tIsPlayer){
-          dmg = mobHitPlayer(m, dmg);
-          dmg = applyShield(dmg);
-          if (myPassive) addSkillExp(myPassive.id, 1);
-          player.hp -= dmg;
-          if (dmg > 0) addFloat(px, py, '-' + dmg, '#ff6b5e', 15);
-          addFx('slash', px, py, 0.25, '#ff6b5e');
-          sfx('hurt');
-          if (player.hp <= 0) onPlayerDeath();
-        } else if (tgt.pet){
-          var petDmg = Math.round(dmg * petMeleeMul(tgt.pet));
-          tgt.pet.hp -= petDmg;
-          addFloat(tgt.pet.x, tgt.pet.y, '-' + petDmg, '#ff7a6a', 13);
-          if (tgt.pet.hp <= 0){ removePet(tgt.pet); break; }
-        } else if (tgt.ally){
-          hurtAlly(tgt.ally, dmg);
-        }
+        if (td <= atkR + 0.02) mobMeleeDamage(m, tgt, tIsPlayer);      // 已经贴身：直接打
+        else mobLungeStart(m, tgt, tIsPlayer);                        // v140：先撞到身上再弹回
       }
       continue;
     }
@@ -6764,6 +6847,9 @@ function cvTap(clientX, clientY){
   var np = npcAt(w.x, w.y);
   if (np){
     targetMob = null;
+    if (np.kind === 'towergate'){                 // v138：传送门点击即交互，不需要靠近
+      pendingNpc = null; moveTarget = null; openNpcByKind('towergate'); return;
+    }
     if (Math.hypot(px - np.x, py - np.y) <= 2.0){ pendingNpc = null; openNpcByKind(np.kind); }
     else { pendingNpc = np; moveTarget = { x: np.x, y: np.y }; }
     return;
@@ -7998,6 +8084,7 @@ function updateHud(){
   lvEl.textContent = 'Lv.' + player.level;
   clsNameEl.textContent = (player.name && player.name !== '无名' ? player.name + ' · ' : '') + CLS().name;
   updateHudMeta();
+  if (started && !document.getElementById('talBtn')) ensureTalDom();   // v137：读档进来也要有天赋按钮
   if (colBtn && !towerMode){
     var ctxt = '收藏 ' + collectCount(mapIndex) + '/' + COLLECT_TOTAL + ' · C';
     if (colBtn.textContent !== ctxt) colBtn.textContent = ctxt;
@@ -10365,7 +10452,7 @@ function guideHtml(idx){
       '<tr><td>强化师 (71,69)</td><td>装备品质强化（白→绿→蓝→紫→金→橙→红→粉），词条重掷</td></tr>' +
       '<tr><td>洗练师 (85,69)</td><td>只重掷词条不动品质：条数在 1~该品质上限之间随机，可锁定词条保留。费用 等级×1000 金，每锁 1 条再 +等级×1000</td></tr>' +
       '<tr><td>游戏说明 (78,69)</td><td>就是你正在看的这块百科</td></tr>' +
-      '<tr><td>通天塔传送门 (74,74)</td><td>南墙左侧的紫色拱门，走近或点击即<strong>传送到通天塔大厅</strong>（不扣次数、不掉落），到了大厅找塔灵选层数</td></tr>' +
+      '<tr><td>通天塔传送门 (74,74)</td><td>南墙左侧的紫色拱门，<strong>点击门就传送</strong>到通天塔大厅（不用走到门口、不扣次数、不掉落），到了大厅找塔灵选层数</td></tr>' +
       '<tr><td>传送阵 (中央)</td><td>选地图传送（只通野外地图）；安全屋内自动回血回蓝、怪物打不进来</td></tr>' +
       '</table>';
   }
@@ -11602,6 +11689,7 @@ function loadSlot(i){
   lastSaveSlot = i;
   try { localStorage.setItem(lastSlotKeyName(), String(i)); } catch (e) {}
   buildSkillBar(); updateHud();
+  talRefresh(); ensureTalDom(); renderTal();          // v137：读档后天赋按钮/点数立刻正常
   if (panelOpen) renderPanel();
   if (storeOpen) renderStore();
   toast('读档成功 · 栏位 ' + i + ' · 已回到安全屋', 2600);
@@ -12676,10 +12764,9 @@ function update(dt){
   var ldist = Math.hypot(px - LOT_NPC.x, py - LOT_NPC.y);
   if (lotOpen && ldist > 4.2) closeLottery();
   if (towerGateCool > 0) towerGateCool -= dt;
-  if (!towerMode){
+  if (!towerMode && towerOpen){                       // v138：只点不靠，靠得再近也不会自动传送
     var gdist = Math.hypot(px - TOWER_GATE.x, py - TOWER_GATE.y);
-    if (!towerOpen && !npcOpen && !portalOpen && towerGateCool <= 0 && !moving && gdist < 1.2) openTower();
-    else if (towerOpen && gdist > 3.6 && !npcOpen) closeTower();
+    if (gdist > 6 && !npcOpen) closeTower();
   }
   var tdist = Math.hypot(px - TEAM_NPC.x, py - TEAM_NPC.y);
   if (teamOpen && tdist > 4.2) closeTeam();
