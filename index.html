@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v130</title>
+<title>像素战斗 v136</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -1401,6 +1401,146 @@ var MUS_BOSS = { r:52, sc:[0,2,3,5,6,8,10], bpm:146, ld:'sawtooth', bs:'square',
 var MUS_SUPER = { r:38, sc:[0,1,3,5,6,8,10], bpm:162, ld:'sawtooth', bs:'square', prog:[0,1,0,4], perc:'heavy', gain:1.35,
                   lp:[0,1,3,0,4,3,1,0], drone:1, arp:1 };
 var MUS_TOWER = { r:46, sc:[0,2,3,5,7,8,10], bpm:86, ld:'sine', bs:'sawtooth', prog:[0,4,5,3], perc:'stone', lp:[0,2,-1,3,4,-1,2,3] };
+
+/* ================= v132：完整编曲（多段式整首歌，不是几颗音符循环） ================= */
+function parseSong(o){
+  var mel = String(o.mel).replace(/\|/g, ' ').trim().split(/\s+/).map(function(x){
+    return (x === '-' || x === '') ? -1 : +x;
+  });
+  var chords = o.chords.slice();
+  var bars = Math.round(mel.length / 8);
+  o.mel = mel; o.bars = bars;
+  while (chords.length < bars) chords = chords.concat(chords);
+  o.chords = chords.slice(0, bars);
+  return o;
+}
+/* 主世界 A 曲：D 小调 116bpm，40 小节（前奏 4 + 主题 8 + 高八度 8 + 过渡 8 + 副歌 8 + 尾奏 4）≈ 83 秒 */
+var SONG_FIELD_A = parseSong({
+  r: 62, bpm: 116, ld: 'triangle', bs: 'triangle', pad: 'sine', gm: 1.0, arp: 1, drum: 'field',
+  bassPat: [0, -1, -1, 7, -1, -1, 7, -1],
+  chords: [0,8,3,10, 0,8,3,10, 0,8,3,7, 0,8,3,10, 0,8,3,7,
+           3,8,10,5, 3,8,10,0, 0,8,3,10, 0,8,3,7, 0,7,0,0],
+  mel:
+   '12 - 14 - 15 - 14 - | 10 - 12 - 10 - 8 - | 7 - 8 - 10 - 12 - | 14 - - - 12 - 10 - |' +
+   '7 - 7 9 7 5 3 - | 5 - 5 7 5 3 2 - | 3 5 7 9 10 9 7 5 | 3 - 2 - 0 - 2 3 |' +
+   '7 - 7 9 12 10 9 7 | 5 - 7 5 3 5 2 - | 3 5 7 9 12 10 9 12 | 10 9 7 5 3 2 0 - |' +
+   '19 - 19 21 19 17 15 - | 17 - 17 19 17 15 14 - | 15 17 19 21 22 21 19 17 | 15 - 14 - 12 - 14 15 |' +
+   '19 - 19 21 24 22 21 19 | 17 - 19 17 15 17 14 - | 15 17 19 21 24 22 21 24 | 22 21 19 17 15 14 12 - |' +
+   '15 - 17 - 19 - 17 15 | 14 - 15 - 17 - 19 - | 21 - 19 - 17 - 15 - | 14 - 12 - 10 - 12 14 |' +
+   '15 - 17 - 19 - 22 21 | 19 - 17 - 15 - 14 - | 12 14 15 17 19 21 22 24 | 22 - 21 - 19 - 17 - |' +
+   '7 - 7 9 7 5 3 - | 5 - 5 7 5 3 2 - | 3 5 7 9 10 9 7 5 | 3 - 2 - 0 - 2 3 |' +
+   '7 - 7 9 12 10 9 7 | 5 - 7 5 3 5 2 - | 3 5 7 9 12 10 9 12 | 10 9 7 5 3 2 0 - |' +
+   '7 - 5 - 3 - 2 - | 3 - 2 - 0 - - - | 0 - - - - - - - | 0 - - - - - - -'
+});
+/* 主世界 B 曲：F 大调 96bpm，32 小节，抒情 */
+var SONG_FIELD_B = parseSong({
+  r: 65, bpm: 96, ld: 'sine', bs: 'triangle', pad: 'sine', gm: 0.95, arp: 1, drum: 'field2',
+  bassPat: [0, -1, -1, -1, 7, -1, -1, -1],
+  chords: [3,8,10,5, 3,8,10,5, 3,8,10,0, 8,10,5,3, 8,10,5,0,
+           3,8,10,5, 3,8,10,0, 3,5,3,0],
+  mel:
+   '7 - 9 - 12 - 9 - | 7 - 5 - 4 - 5 - | 7 - 9 - 12 - 14 - | 12 - 9 - 7 - - - |' +
+   '12 - 12 14 16 14 12 9 | 7 - 7 9 12 9 7 - | 4 5 7 9 12 9 7 5 | 4 - 5 - 7 - - - |' +
+   '12 - 14 16 19 16 14 12 | 9 - 12 9 7 9 5 - | 7 9 12 14 16 14 12 9 | 7 - 5 - 4 - 5 - |' +
+   '16 - 16 14 12 - 14 - | 12 - 9 - 7 - 9 - | 5 7 9 12 14 12 9 7 | 4 - 5 - 7 - - - |' +
+   '16 - 19 - 16 - 14 - | 12 - 14 - 12 - 9 - | 7 9 12 14 16 19 16 14 | 12 - 9 - 7 - - - |' +
+   '12 - 12 14 16 14 12 9 | 7 - 7 9 12 9 7 - | 4 5 7 9 12 9 7 5 | 4 - 5 - 7 - - - |' +
+   '7 - 9 - 12 - 9 - | 7 - - - 5 - 4 - | 4 - - - - - - - | 0 - - - - - - -'
+});
+/* BOSS 曲：D 小调 152bpm，32 小节，急促 */
+var SONG_BOSS = parseSong({
+  r: 60, bpm: 152, ld: 'sawtooth', bs: 'square', pad: 'sawtooth', gm: 1.12, drum: 'boss',
+  bassPat: [0, 0, 7, 0, 0, 7, 0, 10],
+  chords: [0,0,10,10, 0,8,3,10, 0,8,3,10, 10,8,6,0, 10,8,3,0, 0,7,0,0, 0,0,0,0, 0,0,0,0],
+  mel:
+   '0 - 0 3 0 - 10 - | 0 - 0 3 5 - 3 - | 0 - 0 3 0 - 10 - | 12 - 10 - 7 - 5 - |' +
+   '0 0 3 5 7 3 5 7 | 10 7 5 3 0 3 5 - | 12 12 10 7 5 7 10 - | 3 - 5 - 3 - 0 - |' +
+   '0 0 3 5 7 10 12 10 | 7 5 3 5 7 5 3 - | 12 10 7 5 3 5 7 10 | 12 - - - 7 - 0 - |' +
+   '15 - 14 - 12 - 10 - | 12 - 10 - 7 - 5 - | 3 3 5 6 7 6 5 3 | 0 - 3 - 0 - - - |' +
+   '15 14 12 10 12 14 15 - | 12 - 10 - 7 - 3 - | 0 3 5 7 10 12 10 7 | 5 - 3 - 0 - - - |' +
+   '0 0 3 5 7 3 5 7 | 10 7 5 3 0 3 5 - | 12 12 10 7 5 7 10 - | 3 - 5 - 3 - 0 - |' +
+   '0 - 3 - 0 - 10 - | 7 - 5 - 3 - 0 - | 0 - - - - - - - | 0 - - - - - - -'
+});
+/* 超级 BOSS 曲：E 小调 170bpm，32 小节，三全音压迫 */
+var SONG_SUPER = parseSong({
+  r: 59, bpm: 170, ld: 'sawtooth', bs: 'square', pad: 'sawtooth', gm: 1.28, drum: 'super',
+  bassPat: [0, 0, 6, 0, 0, 7, 6, 0],
+  chords: [0,6,0,6, 0,1,0,6, 0,1,7,6, 8,6,0,1, 8,10,6,0, 0,1,0,6, 0,6,0,6, 0,0,0,0],
+  mel:
+   '0 - 1 - 0 - 6 - | 0 - 1 - 6 - 7 - | 7 - 6 - 1 - 0 - | 6 - 7 - 12 - 6 - |' +
+   '0 0 1 0 6 0 1 0 | 7 - 6 - 7 - 12 - | 13 12 7 6 1 0 1 0 | 6 - 1 - 0 - - - |' +
+   '0 1 6 7 12 7 6 1 | 13 - 12 - 7 - 6 - | 0 1 6 7 12 13 12 7 | 6 - 1 - 0 - 6 - |' +
+   '8 - 7 - 6 - 1 - | 6 - 7 - 8 - 12 - | 13 12 8 7 6 1 6 7 | 0 - 1 - 0 - - - |' +
+   '8 7 6 1 6 7 8 12 | 6 - 1 - 6 - 7 - | 0 1 6 7 12 13 12 7 | 6 - 1 - 0 - - - |' +
+   '0 1 6 7 12 7 6 1 | 13 - 12 - 7 - 6 - | 0 1 6 7 12 13 12 7 | 6 - 1 - 6 - - - |' +
+   '0 - 1 - 0 - 6 - | 6 - 7 - 1 - 0 - | 0 - - - - - - - | 0 - - - - - - -'
+});
+/* 通天塔曲：A 小调 88bpm，32 小节，空灵 */
+var SONG_TOWER = parseSong({
+  r: 57, bpm: 88, ld: 'sine', bs: 'triangle', pad: 'sine', gm: 1.0, arp: 1, drum: 'tower',
+  bassPat: [0, -1, -1, -1, 7, -1, -1, -1],
+  chords: [0,8,3,10, 0,8,3,7, 0,8,3,10, 10,8,3,0, 10,8,0,0, 0,8,3,7, 0,7,0,0, 0,0,0,0],
+  mel:
+   '12 - - - - - 10 - | 8 - - - - - - - | 7 - - - 8 - 10 - | 12 - - - - - - - |' +
+   '12 - 15 - 12 - 10 - | 8 - 10 - 12 - - - | 7 - 8 - 10 - 12 - | 15 - - - 12 - - - |' +
+   '12 - 15 - 17 - 15 - | 12 - 10 - 8 - - - | 7 - 10 - 12 - 15 - | 17 - - - 15 - 12 - |' +
+   '19 - - - 17 - 15 - | 12 - - - 10 - 8 - | 7 - 8 - 10 - 12 - | 15 - - - - - - - |' +
+   '19 - 17 - 15 - 12 - | 10 - 12 - 15 - - - | 7 - 10 - 12 - 15 - | 17 - 15 - 12 - - - |' +
+   '12 - 15 - 12 - 10 - | 8 - 10 - 12 - - - | 7 - 8 - 10 - 12 - | 15 - - - 12 - - - |' +
+   '12 - 10 - 8 - 7 - | 7 - - - 0 - - - | 0 - - - - - - - | 0 - - - - - - -'
+});
+var SONG_SET = [SONG_FIELD_A, SONG_FIELD_B, SONG_BOSS, SONG_SUPER, SONG_TOWER];
+function songDrum(style, bi, bar, at, sd, gm){
+  var v = gm || 1;
+  if (style === 'field' || style === 'field2' || style === 'tower'){
+    if (bi === 0 || bi === 4) audTone({ mus:1, at:at, f:110, f2:44, dur:0.16, type:'sine', vol:0.11 * v, atk:0.004 });
+    if (style !== 'tower' && (bi === 2 || bi === 6))
+      audTone({ mus:1, at:at, f:190, f2:120, dur:0.10, type:'triangle', vol:0.07 * v, atk:0.003 });
+    if (bi % 2 === 1) audTone({ mus:1, at:at, f:6800, dur:0.03, type:'triangle', vol:0.014 * v, atk:0.002 });
+  } else {
+    if (bi === 0 || bi === 4 || (style === 'super' && bi === 6))
+      audTone({ mus:1, at:at, f:120, f2:40, dur:0.18, type:'sine', vol:0.15 * v, atk:0.003 });
+    if (bi === 2 || bi === 6) audTone({ mus:1, at:at, f:260, f2:140, dur:0.10, type:'square', vol:0.075 * v, atk:0.002 });
+    if (bi % 2 === 1) audTone({ mus:1, at:at, f:3200, dur:0.035, type:'square', vol:0.02 * v, atk:0.002 });
+  }
+  if (bar % 8 === 0 && bi === 0) audTone({ mus:1, at:at, f:4200, f2:1800, dur:0.22, type:'triangle', vol:0.05 * v, atk:0.002 });
+  if (bar % 8 === 7 && (bi === 6 || bi === 7))
+    audTone({ mus:1, at:at, f:bi === 6 ? 260 : 200, f2:150, dur:0.12, type:'triangle', vol:0.09 * v, atk:0.003 });
+}
+function songTick(cfg){
+  var song = cfg.song, tr = cfg.tr || 0;
+  var bpm = song.bpm + (cfg.bpmAdd || 0);
+  var sd = 60 / bpm / 2;
+  var total = song.bars * 8;
+  var mNow = AUD_CTX.currentTime;
+  if (AUD_MUS.nextT < mNow - 0.35) AUD_MUS.nextT = mNow + 0.05;
+  var guard = 0;
+  while (AUD_MUS.nextT < mNow + 0.4){
+    if (++guard > 40){ AUD_MUS.nextT = mNow + 0.05; break; }
+    var at = AUD_MUS.nextT;
+    var n = ((AUD_MUS.step % total) + total) % total;
+    var bar = Math.floor(n / 8), bi = n % 8;
+    var root = song.r + tr;
+    var ch = song.chords[bar] || 0;
+    var gm = song.gm || 1;
+    if (bi === 0){
+      var tri = [0, 3, 7];
+      for (var c = 0; c < 3; c++)
+        audTone({ mus:1, at:at, f:m2f(root + ch + tri[c] - 12), dur:sd * 7.2, type:song.pad || 'sine', vol:0.04 * gm, atk:0.28 });
+    }
+    var bp = song.bassPat[bi];
+    if (bp >= 0)
+      audTone({ mus:1, at:at, f:m2f(root - 24 + ch + bp), dur:sd * 1.7, type:song.bs || 'triangle', vol:0.095 * gm, atk:0.012 });
+    var mn = song.mel[n];
+    if (mn >= 0)
+      audTone({ mus:1, at:at, f:m2f(root + mn), dur:sd * 1.7, type:song.ld || 'triangle', vol:0.075 * gm, atk:0.012 });
+    if (song.arp && bi % 2 === 1)
+      audTone({ mus:1, at:at, f:m2f(root + ch + [0, 3, 7, 12][bi % 4]), dur:sd * 0.9, type:'triangle', vol:0.022 * gm, atk:0.004 });
+    songDrum(song.drum, bi, bar, at, sd, gm);
+    AUD_MUS.step++;
+    AUD_MUS.nextT += sd;
+  }
+}
 var AUD_MUS = { on:false, key:'', cfg:null, step:0, nextT:0, timer:null };
 function musicPlay(idx, isTower){
   var key = isTower ? 'tower' : ('b' + idx);
@@ -1408,7 +1548,11 @@ function musicPlay(idx, isTower){
   if (!audInit()) return;
   if (AUD_MUS.on && AUD_MUS.key === key) return;
   AUD_MUS.key = key;
-  AUD_MUS.cfg = isTower ? MUS_TOWER : MUS[((idx % MUS.length) + MUS.length) % MUS.length];
+  var mi = ((idx % 40) + 40) % 40;
+  var trSet = [0, 2, -2, 3, -3, 5, -5];
+  AUD_MUS.cfg = isTower
+    ? { song: SONG_TOWER, tr: 0, bpmAdd: 0 }
+    : { song: (mi % 2 === 0 ? SONG_FIELD_A : SONG_FIELD_B), tr: trSet[mi % trSet.length], bpmAdd: (mi % 3) * 2 };
   AUD_MUS.step = 0;
   AUD_MUS.nextT = AUD_CTX.currentTime + 0.12;
   AUD_MUS.on = true;
@@ -1442,12 +1586,26 @@ function bossMusicTick(dt){
   var want = sup ? 'super' : (bos ? 'boss' : '');
   if (want === bossMusMode) return;
   bossMusMode = want;
-  if (want === 'super') musicPlayCfg('superboss', MUS_SUPER);
-  else if (want === 'boss') musicPlayCfg('bossfight', MUS_BOSS);
+  if (want === 'super') musicPlayCfg('superboss', { song: SONG_SUPER, tr: 0, bpmAdd: 0 });
+  else if (want === 'boss') musicPlayCfg('bossfight', { song: SONG_BOSS, tr: 0, bpmAdd: 0 });
   else if (AUD_MUS.key === 'superboss' || AUD_MUS.key === 'bossfight') musicPlay(towerMode ? -1 : mapIndex, towerMode);
 }
 function musicStop(){ AUD_MUS.on = false; }
+/* v132：新引擎（完整歌曲）；旧程序化循环保留为 fallback */
 function musicTick(){
+  if (!AUD_CTX || !AUD_MUS.on || !AUD_MUS.cfg) return;
+  if (AUD_MUS.cfg.song){
+    if (AUD_CTX.state !== 'running'){
+      if (AUD_CTX.state === 'suspended'){ try { AUD_CTX.resume(); } catch (eR) {} }
+      return;
+    }
+    try { songTick(AUD_MUS.cfg); }
+    catch (eSong){ AUD_MUS.step = 0; AUD_MUS.nextT = AUD_CTX.currentTime + 0.12; }
+    return;
+  }
+  musicTickOld();
+}
+function musicTickOld(){
   if (!AUD_CTX || !AUD_MUS.on || !AUD_MUS.cfg) return;
   if (AUD_CTX.state !== 'running'){            // 上下文被挂起：不排音符，等恢复
     if (AUD_CTX.state === 'suspended'){ try { AUD_CTX.resume(); } catch (eR) {} }
@@ -1514,6 +1672,8 @@ document.addEventListener('visibilitychange', function(){
   if (document.hidden) return;
   audUnlock();
   musicKick();
+  lastLoopT = performance.now();
+  last = performance.now();
 });
 window.addEventListener('pageshow', function(){ audUnlock(); musicKick(); });
 window.addEventListener('focus', function(){ musicKick(); });
@@ -3443,6 +3603,52 @@ var TAL_DEF = {
     ['p10', 5, 3, '圣愈', '🌿', { regenPct: 10 }]
   ]
 };
+
+/* v135：天赋图标改成内联 SVG（不依赖系统 emoji 字体，任何环境都能显示） */
+var TAL_SVG = {
+  sword: '<polygon points="13,1.2 14.8,3 6.4,11.4 4.6,9.6" fill="currentColor"/><rect x="1.4" y="9.6" width="4.6" height="2" rx="1" transform="rotate(45 3.7 10.6)" fill="#c9a227"/><rect x="1.2" y="12.2" width="2.4" height="2.4" rx=".6" transform="rotate(45 2.4 13.4)" fill="#8a6a2a"/>',
+  shield: '<path d="M8 1.2 L14 3.1 V8 C14 12 11 14 8 15 C5 14 2 12 2 8 V3.1 Z" fill="currentColor"/><path d="M8 3 L12 4.2 V8 C12 10.6 10 12.3 8 13.2 C6 12.3 4 10.6 4 8 V4.2 Z" fill="#1a2430" opacity=".35"/>',
+  fire: '<path d="M8 1 C10 4 12 6 12 9.2 A4 4 0 0 1 4 9.2 C4 6 6 5 8 1 Z" fill="currentColor"/><path d="M8 7.2 C9 9 9.6 10 9.6 11 A1.7 1.7 0 0 1 6.4 11 C6.4 10 7 9 8 7.2 Z" fill="#fff3c4" opacity=".9"/>',
+  clock: '<circle cx="8" cy="8" r="6.1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4.4 V8.2 L10.7 9.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  swirl: '<path d="M8 2 A6 6 0 1 1 2 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="8" r="2.1" fill="currentColor"/>',
+  sun: '<circle cx="8" cy="8" r="3.3" fill="currentColor"/><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 1 V3"/><path d="M8 13 V15"/><path d="M1 8 H3"/><path d="M13 8 H15"/><path d="M3.2 3.2 L4.6 4.6"/><path d="M11.4 11.4 L12.8 12.8"/><path d="M12.8 3.2 L11.4 4.6"/><path d="M4.6 11.4 L3.2 12.8"/></g>',
+  burst: '<path d="M8 1 L9.6 6 L14.5 4.2 L10.8 8 L14.5 11.8 L9.6 10 L8 15 L6.4 10 L1.5 11.8 L5.2 8 L1.5 4.2 L6.4 6 Z" fill="currentColor"/>',
+  wind: '<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 6 H9 A2 2 0 1 0 7 3.6"/><path d="M2 10 H11 A2 2 0 1 1 9 12.4"/><path d="M2 8 H6"/></g>',
+  crown: '<path d="M2 12 L2 5 L5 7.5 L8 3 L11 7.5 L14 5 L14 12 Z" fill="currentColor"/><rect x="2" y="12.6" width="12" height="1.8" rx=".5" fill="currentColor"/>',
+  blood: '<path d="M8 1.2 C10.6 5 12 7 12 9.2 A4 4 0 0 1 4 9.2 C4 7 5.4 5 8 1.2 Z" fill="currentColor"/>',
+  orb: '<circle cx="8" cy="8" r="5.6" fill="currentColor"/><circle cx="6" cy="6" r="1.5" fill="#ffffff" opacity=".55"/>',
+  drop: '<path d="M8 1.4 C10 5 12 6.6 12 9 A4 4 0 0 1 4 9 C4 6.6 6 5 8 1.4 Z" fill="currentColor"/>',
+  snow: '<g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1.5 V14.5"/><path d="M2.4 4.8 L13.6 11.2"/><path d="M13.6 4.8 L2.4 11.2"/></g>',
+  comet: '<circle cx="6" cy="7" r="3.4" fill="currentColor"/><path d="M9 10.2 L14 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M10.6 5.6 L15 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
+  book: '<path d="M2 3 H7 A1.5 1.5 0 0 1 8 4.5 V14 A1.5 1.5 0 0 0 6.5 12.5 H2 Z" fill="currentColor"/><path d="M14 3 H9 A1.5 1.5 0 0 0 8 4.5 V14 A1.5 1.5 0 0 1 9.5 12.5 H14 Z" fill="currentColor" opacity=".68"/>',
+  bolt: '<path d="M9 1 L3 9 H7 L6 15 L13 6.5 H8.6 Z" fill="currentColor"/>',
+  paw: '<circle cx="4.6" cy="6" r="1.7" fill="currentColor"/><circle cx="8" cy="4.6" r="1.7" fill="currentColor"/><circle cx="11.4" cy="6" r="1.7" fill="currentColor"/><path d="M8 8 C10.5 8 12.5 9.8 12 11.8 C11.5 13.6 9.6 13.2 8 13.2 C6.4 13.2 4.5 13.6 4 11.8 C3.5 9.8 5.5 8 8 8 Z" fill="currentColor"/>',
+  card: '<rect x="2.4" y="3" width="8.8" height="10.8" rx="1.4" fill="currentColor" transform="rotate(-10 6.8 8.4)"/><rect x="5.6" y="2.6" width="8.8" height="10.8" rx="1.4" fill="currentColor" opacity=".7" transform="rotate(8 10 8)"/>',
+  skull: '<path d="M8 1.4 C4.4 1.4 2.2 3.9 2.2 6.9 C2.2 9.1 3.4 10.2 4.4 10.8 V13.4 H6 V11.2 H7.4 V13.4 H8.6 V11.2 H10 V13.4 H11.6 V10.8 C12.6 10.2 13.8 9.1 13.8 6.9 C13.8 3.9 11.6 1.4 8 1.4 Z" fill="currentColor"/><circle cx="5.9" cy="6.9" r="1.3" fill="#0a0e14"/><circle cx="10.1" cy="6.9" r="1.3" fill="#0a0e14"/>',
+  target: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.7" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r=".9" fill="currentColor"/>',
+  person: '<circle cx="8" cy="4.6" r="2.6" fill="currentColor"/><path d="M2.6 14 C2.6 10.6 5 9 8 9 C11 9 13.4 10.6 13.4 14 Z" fill="currentColor"/>',
+  moon: '<path d="M10.6 1.8 A6.4 6.4 0 1 0 14.2 9.8 A5.1 5.1 0 0 1 10.6 1.8 Z" fill="currentColor"/>',
+  bow: '<path d="M3 2 C11 3.2 13 9 12.6 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M3 2 L12.6 14" stroke="currentColor" stroke-width="1.1" opacity=".8"/><path d="M11.6 4.4 L14.4 2.2" stroke="#c9a227" stroke-width="1.8" stroke-linecap="round"/>',
+  rain: '<path d="M4.6 2.8 H10.4 A3 3 0 0 1 10.4 8.8 H4.6 A3 3 0 0 1 4.6 2.8 Z" fill="currentColor" opacity=".75"/><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5.4 10.4 L4.4 13.6"/><path d="M8 10.4 L7 13.6"/><path d="M10.6 10.4 L9.6 13.6"/></g>',
+  leaf: '<path d="M13.6 2.4 C7 1.9 3 5.4 3 9.9 C3 11.9 4.5 13.4 6.5 13.4 C11 13.4 14.1 8.4 13.6 2.4 Z" fill="currentColor"/><path d="M3 10.6 C5.6 8.6 8 7.6 11 6.6" stroke="#0a0e14" stroke-width=".9" fill="none" opacity=".45"/>',
+  yin: '<circle cx="8" cy="8" r="6" fill="currentColor"/><path d="M8 2 A3 3 0 0 1 8 8 A3 3 0 0 0 8 14 A6 6 0 0 0 8 2 Z" fill="#0a0e14"/><circle cx="8" cy="5" r="1" fill="#0a0e14"/><circle cx="8" cy="11" r="1" fill="currentColor"/>',
+  eye: '<path d="M1.4 8 C4 4.1 12 4.1 14.6 8 C12 11.9 4 11.9 1.4 8 Z" fill="currentColor"/><circle cx="8" cy="8" r="2.4" fill="#0a0e14"/><circle cx="8.8" cy="7.2" r=".8" fill="#ffffff"/>',
+  sparkle: '<path d="M8 1 L9.3 6.2 L14.5 7.5 L9.3 8.8 L8 14 L6.7 8.8 L1.5 7.5 L6.7 6.2 Z" fill="currentColor"/>',
+  cross: '<rect x="7" y="1.4" width="2" height="13.2" fill="currentColor"/><rect x="3" y="4.8" width="10" height="2" fill="currentColor"/>',
+  heart: '<path d="M8 14 C3 10.5 1.6 8.4 1.6 6.2 A3.2 3.2 0 0 1 8 4.4 A3.2 3.2 0 0 1 14.4 6.2 C14.4 8.4 13 10.5 8 14 Z" fill="currentColor"/>'
+};
+var TAL_ICO_MAP = {
+  '⚔':'sword', '🗡':'sword', '🔪':'sword', '🛡':'shield', '🔥':'fire', '⏱':'clock', '🌀':'swirl',
+  '☀':'sun', '💥':'burst', '💨':'wind', '👑':'crown', '🩸':'blood', '🔮':'orb', '💧':'drop',
+  '❄':'snow', '☄':'comet', '📘':'book', '⚡':'bolt', '🐾':'paw', '🎴':'card', '💀':'skull',
+  '☠':'skull', '🌪':'swirl', '🌿':'leaf', '☯':'yin', '👁':'eye', '🎯':'target', '👤':'person',
+  '🌑':'moon', '🏹':'bow', '🌧':'rain', '🟣':'orb', '✨':'sparkle', '✝':'cross', '❤':'heart', '💚':'heart'
+};
+function talIconSvg(icon){
+  var key = TAL_ICO_MAP[icon] || 'sparkle';
+  var body = TAL_SVG[key] || TAL_SVG.sparkle;
+  return '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">' + body + '</svg>';
+}
 var talents = {};           // 节点 id -> 已投入等级
 var TAL_A = null;           // 汇总缓存
 var talOpen = false;
@@ -3567,7 +3773,11 @@ function ensureTalDom(){
     '.talNode.maxed{border-color:#ffd479;background:rgba(255,212,121,.08)}' +
     '.talNode.locked{opacity:.42}' +
     '.talNode .tn{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#dce8f8}' +
-    '.talNode .tn i{font-style:normal;font-size:15px}' +
+    '.talNode .tn i{font-style:normal;font-size:15px;display:inline-flex;align-items:center;justify-content:center;' +
+    'width:17px;height:17px;flex:0 0 17px;color:#8fc6ff}' +
+    '.talNode.maxed .tn i{color:#ffd479}' +
+    '.talNode.locked .tn i{color:#7d8ea2}' +
+    '.talNode .tn svg{display:block}' +
     '.talNode .trk{font-size:11px;color:#9fb6d0;margin-left:auto}' +
     '.talNode.maxed .trk{color:#ffd479}' +
     '.talNode .td{font-size:11px;line-height:1.55;color:#a8c0d8}' +
@@ -3632,7 +3842,7 @@ function renderTal(){
       var locked = talSpent() < nd.req;
       var maxed = r >= nd.max;
       var cls2 = 'talNode' + (maxed ? ' maxed' : '') + (locked ? ' locked' : '');
-      html += '<div class="' + cls2 + '"><div class="tn"><i>' + nd.icon + '</i>' + nd.name +
+      html += '<div class="' + cls2 + '"><div class="tn"><i class="talIco">' + talIconSvg(nd.icon) + '</i>' + nd.name +
         '<span class="trk">' + r + '/' + nd.max + '</span></div><div class="td">' + talDesc(nd) + '</div>' +
         '<button data-tal="' + nd.id + '"' + ((maxed || locked || free <= 0) ? ' disabled' : '') + '>' +
         (maxed ? '已满级' : (locked ? '未解锁' : '加点 +1')) + '</button></div>';
@@ -3702,6 +3912,10 @@ function recompute(){
   var bbb2 = bestiaryBonus();
   if (bbb2.atk) s.atk += bbb2.atk;
   if (bbb2.mag) s.mag += bbb2.mag;
+  var __cb = costumeBonusAtk();                  // v136：衣橱外观 +10（法系算魔攻）
+  if (__cb){
+    if (clsIsMagic(classKey)) s.mag += __cb; else s.atk += __cb;
+  }
   s.setDmg = setDmgPct(equipped);
   var wset = weaponSetInfo(equipped);
   if (wset){ s.setWa = wset; s.pdef += wset.def; s.mdef += Math.round(wset.def * 0.6); }
@@ -4063,6 +4277,11 @@ function baseMagic(){ return CLS().mag + (player.level - 1) * CLS().magG; }
 var PLAYER_DMG_MUL = 0.72;
 // 套装伤害加成（百分比）
 function setDmgMul(){ return 1 + (stats.setDmg || 0) / 100; }
+function clsIsMagic(k){ return k === 'mage' || k === 'taoist' || k === 'warlock'; }
+var COSTUME_BONUS = 10;   // 衣橱外观加成：物理职业 +10 攻击，法系 +10 魔法攻击
+function costumeBonusAtk(){
+  return (costumeOn && costumeId > 0) ? COSTUME_BONUS : 0;
+}
 function atkPower(){ return (baseAtk() + (stats.atk || 0)) * PLAYER_DMG_MUL * setDmgMul(); }
 function magicPower(){
   // v100：道术已取消，道士与法师一样吃魔法
@@ -4335,15 +4554,20 @@ var BOSS_PALS = [
 var BOSS_FAMS = [
   ['wdragon', '西方巨龙'], ['edragon', '东方神龙'], ['general', '三国武将'], ['monkey', '齐天大圣'],
   ['pig', '天蓬元帅'], ['anime', '动漫战士'], ['phoenix', '朱雀凤凰'], ['titan', '远古泰坦'],
-  ['mech', '机械守卫'], ['void', '虚空领主']
+  ['mech', '机械守卫'], ['void', '虚空领主'],
+  ['skeleton', '骷髅王'], ['tree', '古树妖'], ['wolf', '狼王'], ['naga', '娜迦蛇妖'],
+  ['golem', '熔岩巨兽'], ['frost', '霜巨人'], ['wraith', '幽灵骑士'], ['spider', '蜘蛛女王'],
+  ['abyss', '深渊触手'], ['qilin', '麒麟']
 ];
 var BOSS_SKINS = (function(){
   var out = [];
   for (var i = 0; i < BOSS_FAMS.length; i++)
-    for (var j = 0; j < BOSS_PALS.length; j++)
-      out.push({ fam: BOSS_FAMS[i][0], fn: BOSS_FAMS[i][1], pn: BOSS_PALS[j][0],
-                 c1: BOSS_PALS[j][1], c2: BOSS_PALS[j][2],
-                 name: BOSS_FAMS[i][1] + '·' + BOSS_PALS[j][0] });
+    for (var j = 0; j < 10; j++){
+      var p = BOSS_PALS[(i * 2 + j) % BOSS_PALS.length];
+      out.push({ fam: BOSS_FAMS[i][0], fn: BOSS_FAMS[i][1], pn: p[0],
+                 c1: p[1], c2: p[2], v: j,
+                 name: BOSS_FAMS[i][1] + '·' + p[0] });
+    }
   return out;
 })();
 function drawBossSkin(sk, ph, hit){
@@ -4351,6 +4575,10 @@ function drawBossSkin(sk, ph, hit){
   var dk = shade(c, .62), lt = shade(c, 1.24);
   var st = Math.sin(ph) * 2, fl = Math.sin(ph * 1.4) * 3;
   var i, ox, oy;
+  // v131：同一家族也有 5 种体型（高瘦 / 魁梧 / 标准），不再只是换颜色
+  var __v = (sk.v || 0) % 5;
+  ctx.save();
+  ctx.scale(0.90 + __v * 0.05, 1.10 - __v * 0.05);
   if (fam === 'wdragon'){
     ctx.globalAlpha = .9;
     R(-32, -50 - fl, 17, 12, c2); R(15, -50 + fl, 17, 12, c2);
@@ -4461,6 +4689,139 @@ function drawBossSkin(sk, ph, hit){
     ctx.globalAlpha = .28 + .16 * Math.sin(ph * 2);
     R(-6, -22, 12, 8, c2);
     ctx.globalAlpha = 1;
+  } else if (fam === 'skeleton'){
+    R(-9, -10, 4, 10, '#e6e2d2'); R(5, -10, 4, 10, '#e6e2d2');
+    R(-13, -2, 9, 3, dk); R(4, -2, 9, 3, dk);
+    R(-8, -20, 16, 10, shade(c, .9));
+    R(-9, -34, 18, 15, '#dcd8c6');
+    for (i = 0; i < 4; i++) R(-8, -33 + i * 4, 16, 2, '#9a9684');
+    R(-2, -36, 4, 18, '#b9b4a2');
+    R(-16, -34, 4, 16, '#dcd8c6'); R(12, -34, 4, 16, '#dcd8c6');
+    R(-7, -48, 14, 13, '#efe9d6'); R(-6, -42, 12, 6, '#efe9d6');
+    R(-5, -44, 4, 4, '#3a2a1a'); R(2, -44, 4, 4, '#3a2a1a');
+    R(-1, -40, 2, 3, '#3a2a1a');
+    R(-4, -37, 8, 2, c2);
+    R(-11, -54, 4, 8, c); R(7, -54, 4, 8, c);
+    R(-13, -58, 3, 5, c2); R(10, -58, 3, 5, c2);
+    R(17, -52, 3, 50, '#8a7a5a');
+    R(6, -58, 14, 4, '#dfe6ee'); R(4, -54, 4, 6, '#dfe6ee');
+  } else if (fam === 'tree'){
+    R(-16, -6, 32, 6, '#4a3421'); R(-21, -4, 9, 4, '#3a2a18'); R(13, -4, 9, 4, '#3a2a18');
+    R(-11, -44, 22, 40, c); R(-11, -44, 22, 3, lt);
+    R(-6, -40, 2, 30, shade(c, .75)); R(3, -36, 2, 26, shade(c, .75));
+    for (i = 0; i < 5; i++) R(-9 + (i % 2) * 10, -40 + i * 7, 6, 2, dk);
+    R(-21, -40, 10, 4, c); R(-24, -47, 4, 9, c);
+    R(11, -40, 10, 4, c); R(20, -47, 4, 9, c);
+    ctx.globalAlpha = .92;
+    R(-16, -60, 32, 16, c2); R(-12, -67, 24, 8, shade(c2, 1.08)); R(-21, -56, 11, 8, shade(c2, .9));
+    R(10, -56, 11, 8, shade(c2, .9));
+    ctx.globalAlpha = 1;
+    R(-6, -46, 4, 4, '#ffe98a'); R(3, -46, 4, 4, '#ffe98a');
+    R(-4, -38, 8, 3, '#2a1a10');
+  } else if (fam === 'wolf'){
+    R(-24, -26 - fl * .5, 8, 4, dk); R(-31, -33, 8, 5, c); R(-35, -41, 6, 7, c2);
+    R(-14, -26, 28, 18, c); R(-14, -26, 28, 3, lt);
+    R(-12, -8, 6, 8, dk); R(2, -8, 6, 8, dk);
+    R(-14, -2, 8, 3, '#dcd8c6'); R(2, -2, 8, 3, '#dcd8c6');
+    R(-6, -28, 12, 10, c2);
+    R(-2, -42, 16, 14, c);
+    R(11, -38, 8, 7, shade(c, .9));
+    R(15, -36, 3, 3, '#1a1410');
+    R(4, -38, 4, 4, '#ffcf4a');
+    R(0, -49, 5, 8, dk); R(10, -49, 5, 8, dk);
+    R(9, -31, 2, 4, '#ffffff'); R(13, -31, 2, 4, '#ffffff');
+    for (i = 0; i < 4; i++) R(-12 + i * 7, -34, 4, 6, c2);
+  } else if (fam === 'naga'){
+    for (i = 0; i < 6; i++) R(-22 + i * 3, -8 + Math.sin(ph + i * .8) * 2, 26 - i * 2, 4, i % 2 ? c : lt);
+    R(-25, -4, 31, 4, dk);
+    R(-8, -32, 16, 24, c); R(-8, -32, 16, 3, lt);
+    R(-6, -26, 12, 3, c2); R(-6, -20, 12, 3, c2);
+    R(-15, -30, 6, 14, c); R(9, -30, 6, 14, c);
+    R(-6, -46, 12, 13, '#e8c49a');
+    R(-7, -48, 14, 4, c2);
+    R(-4, -42, 3, 3, '#1a2850'); R(2, -42, 3, 3, '#1a2850');
+    for (i = 0; i < 4; i++) R(-10 + i * 5, -55, 3, 8, i % 2 ? c : c2);
+    R(17, -56, 3, 56, '#c8a24a');
+    R(13, -63, 3, 8, '#dfe6ee'); R(21, -63, 3, 8, '#dfe6ee'); R(16, -67, 3, 5, '#dfe6ee');
+  } else if (fam === 'golem'){
+    R(-18, -32, 36, 26, '#5a4a44');
+    R(-18, -32, 36, 4, '#8a7a70');
+    R(-18, -9, 36, 3, '#3a2e28');
+    ctx.globalAlpha = .95;
+    R(-14, -28, 4, 18, c2); R(-4, -24, 3, 14, c2); R(6, -28, 5, 16, c2); R(12, -18, 3, 9, c2);
+    ctx.globalAlpha = 1;
+    R(-8, -28, 5, 4, '#ffdf6a'); R(4, -28, 5, 4, '#ffdf6a');
+    R(-29, -34, 11, 24, '#4a3c36'); R(-31, -12, 13, 8, '#4a3c36');
+    R(18, -34, 11, 24, '#4a3c36'); R(18, -12, 13, 8, '#4a3c36');
+    R(-12, -6, 10, 6, '#4a3c36'); R(4, -6, 10, 6, '#4a3c36');
+    for (i = 0; i < 3; i++) R(-10 + i * 9, -38, 6, 7, c);
+  } else if (fam === 'frost'){
+    R(-14, -30, 28, 24, c); R(-14, -30, 28, 4, lt); R(-14, -8, 28, 3, dk);
+    R(-10, -26, 20, 6, c2); R(-8, -18, 16, 5, shade(c2, .9));
+    R(-23, -34, 8, 12, '#dff4ff'); R(-27, -45, 5, 12, '#bff0ff');
+    R(15, -34, 8, 12, '#dff4ff'); R(22, -45, 5, 12, '#bff0ff');
+    R(-10, -7, 8, 7, dk); R(3, -7, 8, 7, dk);
+    R(-6, -42, 12, 12, '#cfe8f4');
+    R(-4, -38, 3, 3, '#1a3a5a'); R(2, -38, 3, 3, '#1a3a5a');
+    for (i = 0; i < 4; i++) R(-8 + i * 5, -51 - (i % 2) * 4, 3, 10, '#dff4ff');
+    R(19, -50, 3, 48, '#9ab0c0'); R(13, -59, 16, 10, '#bfe0f0');
+  } else if (fam === 'wraith'){
+    ctx.globalAlpha = .78;
+    R(-14, -40, 28, 34, shade(c, .55));
+    for (i = 0; i < 5; i++) R(-13 + i * 5, -6 + Math.sin(ph + i) * 2, 4, 8, shade(c, .45));
+    ctx.globalAlpha = 1;
+    R(-9, -30, 18, 25, c); R(-9, -30, 18, 4, lt);
+    R(-9, -22, 18, 2, dk); R(-9, -14, 18, 2, dk);
+    R(-6, -44, 12, 13, '#d8dce8');
+    R(-5, -42, 4, 5, c2); R(2, -42, 4, 5, c2);
+    R(-3, -34, 7, 2, '#3a3a4a');
+    R(-7, -47, 14, 4, dk); R(-9, -45, 3, 10, dk); R(7, -45, 3, 10, dk);
+    R(14, -46, 3, 42, '#e6ecf6');
+    R(11, -26, 9, 3, '#c8a24a');
+    R(13, -53, 5, 6, c2);
+    R(-15, -28, 5, 14, dk); R(10, -28, 5, 14, dk);
+  } else if (fam === 'spider'){
+    for (i = 0; i < 4; i++){
+      var lx = -3 - i * 5, ly = -22 + i * 4;
+      R(lx - 8, ly - 6 + Math.sin(ph * 1.2 + i) * 2, 9, 3, dk);
+      R(lx - 15, ly + 2 + Math.sin(ph * 1.2 + i) * 2, 8, 3, dk);
+      R(6 + i * 5, ly - 6 - Math.sin(ph * 1.2 + i) * 2, 9, 3, dk);
+      R(12 + i * 5, ly + 2 - Math.sin(ph * 1.2 + i) * 2, 8, 3, dk);
+    }
+    R(-12, -20, 24, 14, c); R(-12, -20, 24, 3, lt);
+    R(-6, -16, 12, 8, c2);
+    R(-8, -30, 16, 11, shade(c, .9));
+    R(-6, -40, 12, 11, c2);
+    for (i = 0; i < 3; i++) R(-5 + i * 4, -36, 3, 3, '#1a0f08');
+    R(-4, -40, 8, 2, dk);
+    for (i = 0; i < 3; i++) R(-7 + i * 5, -49, 3, 9, c);
+  } else if (fam === 'abyss'){
+    for (i = 0; i < 6; i++){
+      var tx = -26 + i * 9;
+      var ty = -14 + Math.sin(ph * 1.3 + i) * 5;
+      R(tx, ty, 5, 16, i % 2 ? c : shade(c, .8));
+      R(tx - 1, ty + 14, 7, 4, c2);
+    }
+    R(-16, -38, 32, 24, c); R(-16, -38, 32, 4, lt);
+    R(-10, -32, 20, 14, shade(c, .8));
+    R(-6, -28, 12, 10, '#e8f4ff');
+    R(-3, -26, 6, 6, c2);
+    R(-1, -24, 2, 2, '#101018');
+    for (i = 0; i < 5; i++) R(-12 + i * 5, -47, 3, 10, shade(c, .7));
+  } else if (fam === 'qilin'){
+    R(-23, -30 - fl * .4, 7, 4, c2); R(-29, -39, 7, 6, lt);
+    R(-14, -26, 28, 16, c); R(-14, -26, 28, 3, lt);
+    R(-12, -10, 6, 10, dk); R(-2, -10, 6, 10, dk); R(8, -10, 6, 10, shade(c, .9));
+    R(-13, -2, 8, 3, '#dfe6ee'); R(-3, -2, 8, 3, '#dfe6ee'); R(7, -2, 8, 3, '#dfe6ee');
+    ctx.globalAlpha = .9;
+    for (i = 0; i < 5; i++) R(-10 + i * 5, -36 - (i % 2) * 3, 5, 9, c2);
+    ctx.globalAlpha = 1;
+    R(6, -42, 14, 13, c);
+    R(18, -38, 8, 7, shade(c, .92));
+    R(21, -36, 3, 2, '#1a1010');
+    R(11, -38, 4, 4, '#ffdf6a');
+    R(12, -53, 3, 12, '#ffe9a8');
+    R(10, -30, 2, 5, '#ffffff');
   } else {
     ctx.globalAlpha = .9;
     R(-9, -34, 18, 28, c);                       // 长袍
@@ -4487,6 +4848,45 @@ function drawBossSkin(sk, ph, hit){
     }
     R(12, -30 + st, 4, 16, shade(c, .6));
   }
+  ctx.restore();
+}
+/* v133：超级 BOSS 彩虹流光贴轮廓（不是方框） */
+var SIL_W = 240, SIL_H = 240, SIL_AX = 120, SIL_AY = 176;
+var _silCv = null, _silCtx = null, _ringCv = null, _ringCtx = null;
+function superOutline(skin, ph, hue){
+  if (!_silCv){
+    _silCv = document.createElement('canvas'); _silCv.width = SIL_W; _silCv.height = SIL_H;
+    _silCtx = _silCv.getContext('2d');
+    _ringCv = document.createElement('canvas'); _ringCv.width = SIL_W; _ringCv.height = SIL_H;
+    _ringCtx = _ringCv.getContext('2d');
+  }
+  var m = _silCtx, r = _ringCtx;
+  m.setTransform(1, 0, 0, 1, 0, 0);
+  m.clearRect(0, 0, SIL_W, SIL_H);
+  var old = ctx;
+  ctx = m;
+  try {
+    m.save();
+    m.translate(SIL_AX, SIL_AY);
+    drawBossSkin(skin, ph, false);
+    m.restore();
+  } catch (eSil) { m.setTransform(1, 0, 0, 1, 0, 0); }
+  ctx = old;
+
+  r.setTransform(1, 0, 0, 1, 0, 0);
+  r.clearRect(0, 0, SIL_W, SIL_H);
+  r.globalCompositeOperation = 'source-over';
+  var offs = [[-1,0],[1,0],[0,-1],[0,1],[-0.7,-0.7],[0.7,-0.7],[-0.7,0.7],[0.7,0.7],[-1.4,0],[1.4,0],[0,-1.4],[0,1.4]];
+  for (var i = 0; i < offs.length; i++) r.drawImage(_silCv, offs[i][0], offs[i][1]);
+  r.globalCompositeOperation = 'destination-out';
+  r.drawImage(_silCv, 0, 0);
+  r.globalCompositeOperation = 'source-in';
+  var g = r.createLinearGradient(0, SIL_AY - 92, 4, SIL_AY);
+  for (var k = 0; k <= 12; k++) g.addColorStop(k / 12, 'hsl(' + ((hue + k * 30) % 360) + ',100%,65%)');
+  r.fillStyle = g;
+  r.fillRect(0, 0, SIL_W, SIL_H);
+  r.globalCompositeOperation = 'source-over';
+  return _ringCv;
 }
 function spawnBoss(kind){
   var isSuper = (kind === 2);
@@ -6348,7 +6748,12 @@ function openNpcByKind(kind){
   if (kind === 'help'){ openGuide(); return; }
   if (kind === 'lottery'){ openLottery(); return; }
   if (kind === 'bestiary'){ openBestiary(); return; }
-  if (kind === 'towergate'){ openTower(); return; }
+  if (kind === 'towergate'){                       // v136：传送门只负责传送进塔（大厅），选层找塔灵
+    if (towerMode){ toast('已经在通天塔里了', 1800); return; }
+    sfx('teleport');
+    enterTower(0);
+    return;
+  }
   if (kind === 'tower'){ openTower(); return; }
   if (!storeOpen) openStore(kind);
 }
@@ -6916,22 +7321,21 @@ function drawMob(o){
   else drawMONDemon(0, 0, c, o.phase, hit);
   ctx.restore();
 
-  if (o.isSuper){                       // 超级BOSS：彩虹流光边框（贴轮廓 + 脚下彩虹光环）
-    var hb = (o.phase * 52) % 360;
-    var bwid = 21 * sc, bhgt = 27 * sc;
-    var bx0 = sx - bwid, by0 = sy - bhgt - 8 * sc;
+  if (o.isSuper){                       // 超级BOSS：彩虹流光贴着身体轮廓流 + 脚下彩虹光环
+    var hb = (o.phase * 62) % 360;
+    var ring = superOutline(o.skin, o.phase, hb);
+    if (ring){
+      ctx.save();
+      ctx.globalAlpha = 0.98;
+      ctx.shadowColor = 'hsl(' + ((hb + 200) % 360) + ',100%,66%)';
+      ctx.shadowBlur = 7 * sc;
+      ctx.drawImage(ring, sx - SIL_AX * sc, sy - SIL_AY * sc, SIL_W * sc, SIL_H * sc);
+      ctx.shadowBlur = 3 * sc;
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(ring, sx - SIL_AX * sc, sy - SIL_AY * sc, SIL_W * sc, SIL_H * sc);
+      ctx.restore();
+    }
     ctx.save();
-    ctx.lineJoin = 'round';
-    var grd = ctx.createLinearGradient(bx0, by0 + bhgt * 2, bx0 + bwid * 2, by0);
-    for (var gk = 0; gk <= 6; gk++)
-      grd.addColorStop(gk / 6, 'hsl(' + ((hb + gk * 60) % 360) + ',100%,64%)');
-    ctx.globalAlpha = 0.95;
-    ctx.strokeStyle = grd;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(bx0, by0, bwid * 2, bhgt * 2 + 8 * sc, 6 * sc);
-    else ctx.rect(bx0, by0, bwid * 2, bhgt * 2 + 8 * sc);
-    ctx.stroke();
     ctx.globalAlpha = 0.55;
     ctx.lineWidth = 1.2;
     ctx.strokeStyle = 'hsl(' + ((hb + 180) % 360) + ',100%,72%)';
@@ -7750,7 +8154,8 @@ function allyRefreshHp(a){
 }
 function allyAtkBonus(a){
   var e = allyEqStats(a);
-  return Math.round((e.atk + e.mag + e.tao) * 0.6 * (1 + setDmgPct(a.equipped) / 100));
+  var cb = (a && a.costume > 0) ? COSTUME_BONUS : 0;      // v136：队友外观也 +10
+  return Math.round((e.atk + e.mag + e.tao + cb) * (1 + setDmgPct(a.equipped) / 100));
 }
 function allyDmgShow(a){
   return Math.max(1, Math.round((allyDmg() + allyAtkBonus(a)) * (1 + (a.books || 0) * 0.08)));
@@ -7778,7 +8183,8 @@ function allyStatHtml(a){
   out += '<div style="margin-top:12px;font-size:11px;line-height:1.9;opacity:.6">' +
          '职业 ' + d.name + '　·　实际每击 ' + allyDmgShow(a) + '<br>' +
          '队友自动跟随你、自动打怪、自动施法，不能单独操作。<br>' +
-         '<span style="color:#8fe08f">装备词条全部生效</span>：攻击 / 魔法、生命、防御、增伤、暴击、吸血、回血回蓝。<br>' +
+         '<span style="color:#8fe08f">装备词条全部生效（100%）</span>：攻击 / 魔法、生命、防御、增伤、暴击、吸血、回血回蓝。<br>' +
+         '<span style="color:#8fe08f">自动回血</span>：每秒 ' + Math.round(1 + (player.level - 1) * 0.5 + (a.maxHp || 0) * Math.min(100, e.hpRegen || 0) / 100) + ' 点（含装备回血%）。<br>' +
          '现在点背包里的装备，就是穿给 <b style="color:' + cols + '">' + d.name + '</b>。' +
          (e.n < 12 ? '<br><span style="color:#e0bb55">还有 ' + (12 - e.n) + ' 个槽位空着</span>' : '') + '</div>';
   return out;
@@ -8854,6 +9260,17 @@ function updateParty(dt){
     if (a.dead) continue;
     if (!a.maxHp){ a.maxHp = allyMaxHp(a.cls, a); a.hp = a.maxHp; }
     if (a.hp > a.maxHp) a.hp = a.maxHp;
+    /* v136：队友自动回血（每秒）：1 + (等级-1)*0.5 + 最大生命 × 装备回血% */
+    if (a.regT === undefined) a.regT = 1;
+    a.regT -= dt;
+    if (a.regT <= 0){
+      a.regT = 1;
+      if (a.hp < a.maxHp){
+        var __ae2 = allyEqStats(a);
+        var __add = 1 + (player.level - 1) * 0.5 + a.maxHp * Math.min(100, __ae2.hpRegen || 0) / 100;
+        if (__add > 0) a.hp = Math.min(a.maxHp, a.hp + __add);
+      }
+    }
     if (a.dodgeCd > 0) a.dodgeCd -= dt;
     if (a.dT !== undefined && a.dT < a.dDur){
       a.dT += dt;
@@ -9553,7 +9970,8 @@ function renderWardrobe(){
     who.innerHTML = wh;
   }
   var killEl = document.getElementById('wardrobeKill');
-  if (killEl) killEl.innerHTML = '累计击杀 <b>' + totalKills + '</b> 只 · 解锁越往后要求越多';
+  if (killEl) killEl.innerHTML = '累计击杀 <b>' + totalKills + '</b> 只 · 解锁越往后要求越多' +
+    '　·　<b style="color:#ffd479">穿戴任意皮肤：攻击 +10</b>（法系为魔法攻击 +10）';
   var cur = costumeOf(wdTarget), html = '', i;
   for (i = 0; i < COSTUMES.length; i++){
     var C = COSTUMES[i], need = costumeNeed(C.id), ok = costumeUnlocked(C.id);
@@ -9943,11 +10361,11 @@ function guideHtml(idx){
       '<tr><td>战友招募 (88,83)</td><td>招募队友（最多 3 人），可给队友换装、选技能</td></tr>' +
       '<tr><td>图鉴师 (71,88)</td><td>查看魔物志：20 张地图各 10 种怪 + 1 只 BOSS 共 220 张，击杀怪物掉落收录</td></tr>' +
       '<tr><td>物质大转盘 (85,88)</td><td>每次 10 物质抽 1 次：物质 +5 / +10、精良~神话装备、随机技能书、随机神器、逆天装备；扇区越大越常见</td></tr>' +
-      '<tr><td>衣橱 (68,83)</td><td>换皮肤，自己和队友都能换；每累计击杀 1000 只解锁 1 款</td></tr>' +
+      '<tr><td>衣橱 (68,83)</td><td>换皮肤，自己和队友都能换；每累计击杀 1000 只解锁 1 款。<b>穿戴任意皮肤（非默认外观）额外 +10 攻击</b>，法系职业折算为魔法攻击 +10，队友同样享受</td></tr>' +
       '<tr><td>强化师 (71,69)</td><td>装备品质强化（白→绿→蓝→紫→金→橙→红→粉），词条重掷</td></tr>' +
       '<tr><td>洗练师 (85,69)</td><td>只重掷词条不动品质：条数在 1~该品质上限之间随机，可锁定词条保留。费用 等级×1000 金，每锁 1 条再 +等级×1000</td></tr>' +
       '<tr><td>游戏说明 (78,69)</td><td>就是你正在看的这块百科</td></tr>' +
-      '<tr><td>通天塔传送门 (74,74)</td><td>南墙左侧的紫色拱门，走近或点击即开塔：选第 1 层或已通关的整十层开始爬塔</td></tr>' +
+      '<tr><td>通天塔传送门 (74,74)</td><td>南墙左侧的紫色拱门，走近或点击即<strong>传送到通天塔大厅</strong>（不扣次数、不掉落），到了大厅找塔灵选层数</td></tr>' +
       '<tr><td>传送阵 (中央)</td><td>选地图传送（只通野外地图）；安全屋内自动回血回蓝、怪物打不进来</td></tr>' +
       '</table>';
   }
@@ -12179,7 +12597,27 @@ var fpsEl = document.getElementById('fps');
 var coordEl = document.getElementById('coord');
 
 var loopErrCount = 0;
+/* v134：后台 / 最小化时 rAF 会被浏览器节流或暂停，这里用定时器把挂机补齐 */
+var lastLoopT = performance.now();
+function bgTick(){
+  var now = performance.now();
+  var gap = (now - lastLoopT) / 1000;
+  if (gap < 0.45) return;                 // 前台 rAF 正常，交给主循环
+  if (!started){ lastLoopT = now; return; }
+  if (!autoHang){ lastLoopT = now; return; }   // 只有挂机才在后台补跑
+  lastLoopT = now;
+  if (gap > 6) gap = 6;                   // 单次最多补 6 秒，避免回到前台时卡顿
+  var step = 1 / 30, guard = 0;
+  while (gap > 0.0005 && guard++ < 220){
+    var d = Math.min(step, gap);
+    try { update(d); } catch (eB){ break; }
+    gap -= d;
+  }
+  last = performance.now();               // 主循环回来时不要再补一遍
+}
+setInterval(bgTick, 250);
 function loop(now){
+  lastLoopT = now;
   var dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   try {
