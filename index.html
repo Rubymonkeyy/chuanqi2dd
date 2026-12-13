@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v120</title>
+<title>像素战斗 v130</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -1177,6 +1177,7 @@ function audTone(o){
   if (!audInit()) return;
   if (o.mus){ if (!audioCfg.music) return; }
   else if (!audioCfg.sfx) return;
+  if (o.mus && o.at != null && o.at < AUD_CTX.currentTime - 0.2) return;   // 过时的排期音符直接丢掉
   var cta = (o.at != null ? o.at : AUD_CTX.currentTime + (o.delay || 0));
   if (cta < AUD_CTX.currentTime) cta = AUD_CTX.currentTime;
   var dur = o.dur || 0.2;
@@ -1416,6 +1417,7 @@ function musicPlay(idx, isTower){
 function musicPlayCfg(key, cfg){
   if (!audioCfg.music){ AUD_MUS.key = key; AUD_MUS.on = false; return; }
   if (!audInit()) return;
+  audUnlock();
   if (AUD_MUS.on && AUD_MUS.key === key) return;
   AUD_MUS.key = key;
   AUD_MUS.cfg = cfg;
@@ -1429,6 +1431,8 @@ function bossMusicTick(dt){
   bossMusicT -= dt;
   if (bossMusicT > 0) return;
   bossMusicT = 0.7;
+  if (AUD_MUS.on && !AUD_MUS.timer) AUD_MUS.timer = setInterval(musicTick, 55);   // 定时器自愈
+  if (AUD_MUS.on && AUD_CTX && AUD_CTX.state === 'running' && AUD_MUS.nextT < AUD_CTX.currentTime - 0.35) musicKick();
   var sup = false, bos = false;
   for (var i = 0; i < mobs.length; i++){
     var m = mobs[i];
@@ -1445,15 +1449,24 @@ function bossMusicTick(dt){
 function musicStop(){ AUD_MUS.on = false; }
 function musicTick(){
   if (!AUD_CTX || !AUD_MUS.on || !AUD_MUS.cfg) return;
+  if (AUD_CTX.state !== 'running'){            // 上下文被挂起：不排音符，等恢复
+    if (AUD_CTX.state === 'suspended'){ try { AUD_CTX.resume(); } catch (eR) {} }
+    return;
+  }
   var cfg = AUD_MUS.cfg, sd = 60 / cfg.bpm / 2, gm = cfg.gain || 1;
-  while (AUD_MUS.nextT < AUD_CTX.currentTime + 0.4){
+  var mNow = AUD_CTX.currentTime;
+  if (AUD_MUS.nextT < mNow - 0.35) AUD_MUS.nextT = mNow + 0.05;   // 后台/卡顿后落后太多：直接跳到当前
+  var mGuard = 0;
+  try {
+  while (AUD_MUS.nextT < mNow + 0.4){
+    if (++mGuard > 48){ AUD_MUS.nextT = mNow + 0.05; break; }      // 单次最多排 48 步，防死循环
     var n = AUD_MUS.step, at = AUD_MUS.nextT;
     var bar = Math.floor(n / 8);
     var deg = cfg.prog[bar % cfg.prog.length];
     var sc = cfg.sc, L = sc.length;
     function dn(i){ var o = Math.floor(i / L); return sc[((i % L) + L) % L] + 12 * o; }
+    var chord = [dn(deg), dn(deg + 2), dn(deg + 4)];
     if (n % 8 === 0){                       // 铺底和弦
-      var chord = [dn(deg), dn(deg + 2), dn(deg + 4)];
       for (var c = 0; c < 3; c++)
         audTone({ mus:1, at:at, f:m2f(cfg.r + chord[c] - 12), dur:sd * 7.4, type:'sine', vol:0.05 * gm, atk:0.35 });
     }
@@ -1487,7 +1500,23 @@ function musicTick(){
     AUD_MUS.nextT += sd;
     if (AUD_MUS.step > 8 * cfg.prog.length * 4) AUD_MUS.step = 0;
   }
+  } catch (eMus){
+    AUD_MUS.step = 0;
+    AUD_MUS.nextT = mNow + 0.12;          // 出错就跳一小段继续，绝不静默停摆
+  }
 }
+/* 音乐时间轴校正：切回前台 / 音频被挂起后调用，避免恢复瞬间补播整段 */
+function musicKick(){
+  if (!AUD_CTX || !AUD_MUS.on) return;
+  AUD_MUS.nextT = AUD_CTX.currentTime + 0.08;
+}
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden) return;
+  audUnlock();
+  musicKick();
+});
+window.addEventListener('pageshow', function(){ audUnlock(); musicKick(); });
+window.addEventListener('focus', function(){ musicKick(); });
 /* 音乐 / 音效 开关 */
 function audApply(){
   if (AUD_MG) AUD_MG.gain.value = 0.34 * (audioCfg.music || 0);
@@ -2609,6 +2638,7 @@ var STAT_META = {
   atkDamage:   { label: '攻击伤害', cap: CAP_OTHER, base: [6, 18] },
   magicDamage: { label: '魔法伤害', cap: CAP_OTHER, base: [6, 18] },
   crit:        { label: '暴击率',   cap: CAP_CRIT,  base: [1.5, 3.2], dp: 1 },
+  critDmg:     { label: '暴击伤害', cap: CAP_OTHER, base: [6, 18], dp: 1 },
   lifeSteal:   { label: '攻击吸血', cap: CAP_STEAL, base: [1, 3] },
   manaSteal:   { label: '魔法吸蓝', cap: CAP_STEAL, base: [1, 3] },
   hpRegen:     { label: '回血',     cap: CAP_REGEN, base: [0.1, 0.5], dp: 1 },
@@ -2622,7 +2652,51 @@ var STAT_META = {
 };
 var STAT_KEYS = ['atk', 'mag', 'pdef', 'mdef', 'hp', 'mp',
                  'moveSpeed', 'atkSpeed', 'castSpeed', 'atkDamage', 'magicDamage',
-                 'crit', 'lifeSteal', 'manaSteal', 'hpRegen', 'mpRegen'];
+                 'crit', 'critDmg', 'lifeSteal', 'manaSteal', 'hpRegen', 'mpRegen'];
+// v124：单件装备百分比词条上限（12 件合计约 200%），并按装备等级分段放宽
+function affixCapPct(level){
+  var lv = Math.max(1, Math.floor(level || 1));
+  return Math.min(17, 7 + Math.floor((lv - 1) / 20));
+}
+function isPctStat(k){
+  var m = STAT_META[k];
+  return !!m && !m.flat && !m.lvScale;
+}
+function clampPctStat(k, raw, level){
+  var m = STAT_META[k];
+  var hi = Math.min(m.cap, affixCapPct(level));
+  var lo = (k === 'hpRegen' || k === 'mpRegen') ? 0.1 : 1;
+  if (lo > hi) lo = hi;
+  return Math.round(Math.min(hi, Math.max(lo, raw)) * 10) / 10;
+}
+/* v130：装备词条不允许出现 0 值（老存档里的 0 词条会被抬到最小值） */
+function statFloor(k){
+  var m = STAT_META[k];
+  if (!m) return 1;
+  if (!isPctStat(k)) return 1;
+  return (k === 'hpRegen' || k === 'mpRegen') ? 0.1 : 1;
+}
+function fixZeroStats(it){
+  if (!it || !it.stats) return it;
+  for (var k in it.stats){
+    var v = it.stats[k], m = STAT_META[k];
+    if (!m){ continue; }
+    if (typeof v !== 'number' || !isFinite(v)){ delete it.stats[k]; continue; }
+    var lo = statFloor(k);
+    if (v < lo) it.stats[k] = lo;
+  }
+  return it;
+}
+function fixAllItemStats(){
+  var i, k, pe;
+  for (i = 0; i < EQUIP_KEYS.length; i++) fixZeroStats(equipped[EQUIP_KEYS[i].k]);
+  for (i = 0; i < bag.length; i++) fixZeroStats(bag[i]);
+  for (i = 0; i < stash.length; i++) fixZeroStats(stash[i]);
+  for (i = 0; i < party.length; i++){
+    pe = (party[i] && party[i].equipped) || {};
+    for (k in pe) fixZeroStats(pe[k]);
+  }
+}
 function fmtStat(v){
   if (v === undefined || v === null) return '0';
   return (Math.round(v * 10) / 10) + '';
@@ -2630,8 +2704,8 @@ function fmtStat(v){
 function statLabel(k, v){
   var m = STAT_META[k];
   if (!m) return '';
-  if (m.flat) return m.label + ' +' + Math.round(v);
-  return m.label + ' +' + fmtStat(v) + '%';
+  if (m.flat) return m.label + ' +' + Math.max(1, Math.round(v));
+  return m.label + ' +' + fmtStat(Math.max(0.1, v)) + '%';
 }
 
 var RARITY = [
@@ -2724,6 +2798,7 @@ function statAffixWeight(k){
     if (k === 'atkDamage')   return 3.2;
     if (k === 'atk')         return 2.4;
     if (k === 'crit')        return 1.5;
+    if (k === 'critDmg')     return 1.4;
     if (k === 'lifeSteal')   return 1.4;
     if (k === 'magicDamage') return 0.3;
     if (k === 'mag')         return 0.35;
@@ -2739,6 +2814,7 @@ function statAffixWeight(k){
   if (k === 'mpRegen')     return 1.2;
   if (k === 'atkDamage')   return 0.3;
   if (k === 'atk')         return 0.35;
+  if (k === 'critDmg')     return 1.4;
   if (k === 'lifeSteal')   return 0.7;
   return 1;
 }
@@ -2780,13 +2856,12 @@ function makeItem(rar, lv){
     var raw = meta.lvScale
       ? rnd(base[0], base[1]) * r.mul * (1 + level * meta.lvScale)
       : rnd(base[0], base[1]) * r.mul * gmul;
-    itemStats[k] = STAT_META[k].dp
-      ? Math.min(STAT_META[k].cap, Math.max(0.1, Math.round(raw * 10) / 10))
-      : Math.max(1, Math.round(raw));
+    itemStats[k] = isPctStat(k) ? clampPctStat(k, raw, level)
+                  : Math.max(1, Math.round(raw));
   }
-  return { id: itemSeq++, slot: slot.id, rarity: r.id, level: level,
+  return fixZeroStats({ id: itemSeq++, slot: slot.id, rarity: r.id, level: level,
            name: itemName(slot.id, level), stats: itemStats,
-           dur: 100, maxDur: 100 };
+           dur: 100, maxDur: 100 });
 }
 /* v100：旧存档里的「道术」词条并入「魔法」 */
 function migrateTaoItem(it){
@@ -2939,6 +3014,31 @@ function makeArtifact(id){
   var a = ART_BY_ID[id] || ART_LIST[0];
   return { id: itemSeq++, slot: 'artifact', art: a.id, rarity: 7, level: 1,
            name: a.name, stats: {}, dur: 100, maxDur: 100, art_item: 1 };
+}
+/* v126：神器去重 —— 身上 / 背包 / 仓库 / 队友身上都算已拥有 */
+function artOwnedCount(id){
+  var n = 0, k, i;
+  for (k in equipped) if (equipped[k] && equipped[k].art_item && equipped[k].art === id) n++;
+  for (i = 0; i < bag.length; i++) if (bag[i] && bag[i].art_item && bag[i].art === id) n++;
+  for (i = 0; i < stash.length; i++) if (stash[i] && stash[i].art_item && stash[i].art === id) n++;
+  for (i = 0; i < party.length; i++){
+    var pe = party[i].equipped || {};
+    for (k in pe) if (pe[k] && pe[k].art_item && pe[k].art === id) n++;
+  }
+  return n;
+}
+function artDropPool(){
+  var out = [];
+  for (var i = 0; i < ART_LIST.length; i++){
+    if (artOwnedCount(ART_LIST[i].id) === 0) out.push(ART_LIST[i].id);
+  }
+  return out;
+}
+/* v129：野外掉落用全池（允许重复，收集更难） */
+function artDropPoolAll(){
+  var out = [];
+  for (var i = 0; i < ART_LIST.length; i++) out.push(ART_LIST[i].id);
+  return out;
 }
 function artDescHtml(it){
   var a = ART_BY_ID[it.art];
@@ -3546,7 +3646,7 @@ function renderTal(){
 
 function recompute(){
   var s = { moveSpeed: 0, atkSpeed: 0, castSpeed: 0, atkDamage: 0, magicDamage: 0,
-            crit: 0, lifeSteal: 0, manaSteal: 0, hpRegen: 0, mpRegen: 0,
+            crit: 0, critDmg: 0, lifeSteal: 0, manaSteal: 0, hpRegen: 0, mpRegen: 0,
             atk: 0, mag: 0, tao: 0, pdef: 0, mdef: 0, hp: 0, mp: 0 };
   for (var key in equipped){
     var it = equipped[key];
@@ -3577,6 +3677,8 @@ function recompute(){
   });
   // 暴击率：全身叠加，最高 50%
   s.crit = Math.min(CAP_CRIT, Math.round((s.crit || 0) * 10) / 10);
+  // 暴击伤害：全身叠加，最高 200%
+  s.critDmg = Math.min(CAP_OTHER, Math.round((s.critDmg || 0) * 10) / 10);
   // 吸血 / 吸蓝：全身叠加，最高 10%
   s.lifeSteal = Math.min(s.lifeSteal, CAP_STEAL);
   s.manaSteal = Math.min(s.manaSteal, CAP_STEAL);
@@ -3596,6 +3698,10 @@ function recompute(){
   if (cb.mdef) s.mdef += cb.mdef;
   if (cb.atkPct) s.atk += baseAtk() * cb.atkPct / 100;
   if (cb.magPct) s.mag += (CLS().mag + (player.level - 1) * CLS().magG) * cb.magPct / 100;
+  // 图鉴系统：集满地图的永久攻/魔加成
+  var bbb2 = bestiaryBonus();
+  if (bbb2.atk) s.atk += bbb2.atk;
+  if (bbb2.mag) s.mag += bbb2.mag;
   s.setDmg = setDmgPct(equipped);
   var wset = weaponSetInfo(equipped);
   if (wset){ s.setWa = wset; s.pdef += wset.def; s.mdef += Math.round(wset.def * 0.6); }
@@ -3904,7 +4010,18 @@ function bookDropPool(){
       if (!hasSkill(p2[j]) && !allyKnows(cls[c2], p2[j])) pool.push(p2[j]);
     }
   }
-  return pool.length ? pool : all;
+  return pool;
+}
+/* v129：野外掉落用全池（允许重复，收集更难） */
+function bookDropPoolAll(){
+  var cls = [classKey];
+  for (var i = 0; i < party.length; i++) cls.push(party[i].cls);
+  var all = [];
+  for (var c2 = 0; c2 < cls.length; c2++){
+    var p2 = BOOK_POOL[cls[c2]] || [];
+    for (var j = 0; j < p2.length; j++) all.push(p2[j]);
+  }
+  return all;
 }
 function allyKnows(clsK, id){
   for (var i = 0; i < party.length; i++){
@@ -4023,6 +4140,12 @@ var lastCrit = false;        // 最近一次对怪伤害是否暴击
 var lastMissToast = 0;
 function levelGap(m){ return (m.level || 1) - player.level; }
 function playerCritRate(){ return Math.min(CAP_CRIT, stats.crit || 0); }
+/* v128：暴击倍率 —— 基础 1.5 倍；暴击伤害词条满 200% 时 3 倍 */
+function critMul(){
+  var cd = Math.max(0, Math.min(CAP_OTHER, stats.critDmg || 0));
+  return 1.5 * (1 + cd / 200);
+}
+
 /* 越级档位：差 0~10 级 = 0 档；11~20 = 1 档；21~30 = 2 档 …… */
 function gapTier(gap){
   if (gap <= 10) return 0;
@@ -4054,7 +4177,7 @@ function hitFor(m, raw){
   if (m.mark > 0) out *= 1.25;          // 猎人印记：受到伤害 +25%
   var crit = Math.random() * 100 < playerCritRate();
   if (crit){
-    out *= 1.8;
+    out *= critMul();
     addFloat(m.x, m.y - 0.45, '暴击', '#ffd54a', 12);
   }
   lastCrit = crit;
@@ -5443,7 +5566,9 @@ function killMob(m){
   if (towerMode) towerOnKill(m);
   m.respawn = m.boss ? 99999 : (m.tier >= 3 ? 14 : m.tier >= 2 ? 10 : 6);
   m.vx = 0; m.vy = 0;
-  player.exp += m.exp || (6 + m.level * 2);
+  // v124：怪物等级比玩家低 40 级及以上 → 不给经验
+  var expGain = (player.level - (m.level || 1) >= 40) ? 0 : (m.exp || (6 + m.level * 2));
+  player.exp += expGain;
   var g = Math.round((ri(3, 12) + Math.floor(m.level / 3)) *
                      (m.boss ? (m.isSuper ? 24 : 12) : 1 + (m.tier || 0) * 1.1));
   var cbg = collectBonus();
@@ -5451,7 +5576,7 @@ function killMob(m){
   player.gold += g;
   addFloat(m.x, m.y + 0.6, '金币 +' + g, '#ffd479', 12);
   if (m.boss && Math.random() < lucky(0.01)){   // 技能书 1%（幸运翻倍）
-    var pool = bookDropPool();
+    var pool = bookDropPoolAll();
     if (pool.length){
       var bid = pool[ri(0, pool.length - 1)];
       var bk = makeBook(bid, BOOK_OWNER[bid] || classKey);
@@ -5467,9 +5592,6 @@ function killMob(m){
     addFloat(m.x, m.y - 1.2, '物质 +' + mq, '#9fd8ff', 17);
     toast('★ ' + (m.isSuper ? '超级BOSS' : 'BOSS') + ' 掉落 物质 ×' + mq +
           '（现有 ' + player.matter + '，10 个可抽奖）', 2600);
-  } else if (m.tier >= 2 && Math.random() < lucky(0.05)){
-    player.matter = (player.matter || 0) + 1;
-    addFloat(m.x, m.y - 1.1, '物质 +1', '#9fd8ff', 13);
   }
   // 药瓶：只有 BOSS 掉，概率 10%
   if (m.boss && Math.random() < lucky(m.isSuper ? 0.20 : 0.10)){
@@ -5506,12 +5628,15 @@ function killMob(m){
     toast(it.name + ' Lv.' + it.level + '（' + RARITY[it.rarity].name + '）掉在地上，靠近自动拾取');
   }
   // 神器掉落：只有超级 BOSS 掉落，3%
-  if (m.boss && Math.random() < lucky(m.isSuper ? 0.03 : 0.01)){   // 神器：BOSS 1% / 超级BOSS 3%（幸运翻倍）
-    var artIt = makeArtifact(pick(ART_LIST).id);
+  var artPoolNow = artDropPoolAll();
+  if (m.boss && artPoolNow.length && Math.random() < lucky(0.005)){   // 神器：BOSS / 超级BOSS 均为 0.5%（可重复）
+    var artIt = makeArtifact(artPoolNow[ri(0, artPoolNow.length - 1)]);
     dropGround(m.x, m.y, artIt);
     addFloat(m.x, m.y - 1.8, '神器！', '#ff5ad8', 20);
     toast('★★ 神器掉落：' + artIt.name + '（掉在地上，靠近拾取）', 4000);
   }
+  // 图鉴：普通 2.2%、蓝怪以上 3.3%、BOSS 8%、超级 BOSS 20%，只掉未收录的
+  bestiaryKillShot(m);
   // 鞭尸戒指：1% 额外掉落更好的装备
   if (artHas('bian') && Math.random() * 100 < ART_P.corpse) corpseDrop(m);
   totalKills++; checkCostumeUnlock();
@@ -6202,6 +6327,7 @@ function npcPoints(){
           { kind:'reforge', x: REFORGE_NPC.x, y: REFORGE_NPC.y },
           { kind:'help', x: HELP_NPC.x, y: HELP_NPC.y },
           { kind:'lottery', x: LOT_NPC.x, y: LOT_NPC.y },
+          { kind:'bestiary', x: BESTIARY_NPC.x, y: BESTIARY_NPC.y },
           { kind:'towergate', x: TOWER_GATE.x, y: TOWER_GATE.y }];
 }
 function npcAt(x, y){
@@ -6221,6 +6347,7 @@ function openNpcByKind(kind){
   if (kind === 'reforge'){ openReforge(); return; }
   if (kind === 'help'){ openGuide(); return; }
   if (kind === 'lottery'){ openLottery(); return; }
+  if (kind === 'bestiary'){ openBestiary(); return; }
   if (kind === 'towergate'){ openTower(); return; }
   if (kind === 'tower'){ openTower(); return; }
   if (!storeOpen) openStore(kind);
@@ -7572,7 +7699,7 @@ function setPanelHtml(eq){
 function statText(it){
   var out = [];
   for (var k in it.stats){
-    if (STAT_META[k]) out.push(statLabel(k, it.stats[k]));
+    if (STAT_META[k] && it.stats[k] > 0) out.push(statLabel(k, it.stats[k]));
   }
   return out.join(' · ');
 }
@@ -7580,7 +7707,7 @@ function statText(it){
 function allyEqStats(a){
   var eq = (a && a.equipped) || {};
   var out = { atk: 0, mag: 0, tao: 0, def: 0, hp: 0, mp: 0, other: 0, n: 0,
-              atkDamage: 0, magicDamage: 0, crit: 0, lifeSteal: 0, manaSteal: 0,
+              atkDamage: 0, magicDamage: 0, crit: 0, critDmg: 0, lifeSteal: 0, manaSteal: 0,
               hpRegen: 0, mpRegen: 0, moveSpeed: 0, atkSpeed: 0, castSpeed: 0 };
   for (var k in eq){
     var it = eq[k];
@@ -7597,6 +7724,7 @@ function allyEqStats(a){
       else if (st === 'atkDamage') out.atkDamage += v;
       else if (st === 'magicDamage') out.magicDamage += v;
       else if (st === 'crit') out.crit += v;
+      else if (st === 'critDmg') out.critDmg += v;
       else if (st === 'lifeSteal') out.lifeSteal += v;
       else if (st === 'manaSteal') out.manaSteal += v;
       else if (st === 'hpRegen') out.hpRegen += v;
@@ -7640,6 +7768,8 @@ function allyStatHtml(a){
   out += '<div class="stat"><div class="statTop"><b>装备增伤</b><span class="statVal">+' +
          fmtStat(__mag ? e.magicDamage : e.atkDamage) + '%</span></div></div>';
   out += '<div class="stat"><div class="statTop"><b>装备暴击率</b><span class="statVal">+' + fmtStat(e.crit) + '%</span></div></div>';
+  out += '<div class="stat"><div class="statTop"><b>装备暴击伤害</b><span class="statVal">+' + fmtStat(e.critDmg) +
+         '%　<span style="opacity:.6">（暴击 ' + (1.5 * (1 + Math.min(200, e.critDmg) / 200)).toFixed(2) + ' 倍）</span></span></div></div>';
   out += '<div class="stat"><div class="statTop"><b>装备吸血</b><span class="statVal">+' + fmtStat(e.lifeSteal) + '%</span></div></div>';
   var sdp = setDmgPct(a.equipped);
   out += '<div class="stat"><div class="statTop"><b>套装伤害加成</b><span class="statVal"' +
@@ -7966,6 +8096,15 @@ function unequipSkill(id){
   buildSkillBar(); if (panelOpen) renderPanel();
   toast(SKILL_LIB[id].name + ' 已卸下（熟练度保留）');
 }
+/* v129：重复技能书折算物质 */
+function dupBookMatter(it, why){
+  var idx = bag.indexOf(it);
+  if (idx >= 0) bag.splice(idx, 1);
+  player.matter = (player.matter || 0) + 3;
+  toast((why || '这本书已经有了') + '，重复技能书折算 物质 ×3（现有 ' + player.matter + '）', 2600);
+  updateHud();
+  if (panelOpen) renderPanel();
+}
 function learnBook(it){
   if (!it || !it.book) return;
   var sk = SKILL_LIB[it.book];
@@ -7974,7 +8113,7 @@ function learnBook(it){
     var mate = null;
     for (var mi = 0; mi < party.length; mi++) if (party[mi].cls === it.cls) mate = party[mi];
     if (!mate){ toast('这不是' + CLS().name + '的技能书，队里也没这个职业'); return; }
-    if (mate.skills.indexOf(it.book) >= 0){ toast(CLASSES[it.cls].name + ' 已经会 ' + sk.name + ' 了'); return; }
+    if (mate.skills.indexOf(it.book) >= 0){ dupBookMatter(it, CLASSES[it.cls].name + ' 已经会 ' + sk.name); return; }
     mate.skills.push(it.book);
     mate.books = mate.skills.length;
     var idxA = bag.indexOf(it);
@@ -7984,7 +8123,7 @@ function learnBook(it){
     renderPanel(); renderTeam(); updateHud();
     return;
   }
-  if (hasSkill(it.book)){ toast('已经学会 ' + sk.name); return; }
+  if (hasSkill(it.book)){ dupBookMatter(it, '你已经学会 ' + sk.name); return; }
   if (sk.passive){
     var oldP = myPassive ? SKILL_LIB[myPassive.id].name : '';
     myPassive = { id: it.book, lv: 1, exp: 0 };
@@ -8187,7 +8326,19 @@ function collectOne(item){
   if (collectPanelOpen) renderCollectPanel();
   if (panelOpen && panelTab === 'col') renderCollectTab();
 }
-function collectTick(){
+/* v126：挂机时自动收集藏品，每 12 分钟自动收 1 件（单图 20 件约 4 小时） */
+var HANG_COLLECT_SEC = 720, hangCollectT = 0;
+function collectAutoHang(dt){
+  if (!autoHang || towerMode) { hangCollectT = 0; return; }
+  if (!collectItems.length) { hangCollectT = 0; return; }
+  hangCollectT += dt;
+  if (hangCollectT < HANG_COLLECT_SEC) return;
+  hangCollectT = 0;
+  var it = collectItems[ri(0, collectItems.length - 1)];
+  collectOne(it);
+}
+function collectTick(dt){
+  if (dt) collectAutoHang(dt);
   if (towerMode || !collectItems.length) return;
   for (var i = collectItems.length - 1; i >= 0; i--){
     var it = collectItems[i];
@@ -8581,9 +8732,10 @@ function hurtAlly(a, dmg){
   if (a.hp <= 0) allyDown(a);
   return dmg;
 }
+function sceneKey(){ return towerMode ? ('T' + towerFloor) : ('M' + mapIndex); }
 function allyDown(a){
   a.hp = 0; a.dead = true; a.revP = 0; a.revBreak = 0;
-  a.tombX = a.x; a.tombY = a.y;
+  a.tombX = a.x; a.tombY = a.y; a.scene = sceneKey();   // v122：记下倒地时的场景
   a.dmgBuff = 1; a.dmgBuffT = 0; a.auraT = 0; a.sealT = 0; a.skCd = 1.5;
   addFx('blood', a.x, a.y, 0.75, '#ff6b6b');
   addFx('summon', a.x, a.y, 0.6, '#9aa0a6');
@@ -8592,7 +8744,7 @@ function allyDown(a){
         (autoHang ? '；挂机中 30 秒后会自动救起' : ''), 4200);
 }
 function allyRevive(a, hpPct){
-  a.dead = false; a.revP = 0; a.revBreak = 0;
+  a.dead = false; a.revP = 0; a.revBreak = 0; a.farTip = 0;
   a.maxHp = allyMaxHp(a.cls, a);
   a.hp = Math.max(1, Math.round(a.maxHp * (hpPct || 0.5)));
   a.x = a.tombX + 0.7; a.y = a.tombY + 0.7; a.vx = 0; a.vy = 0;
@@ -8611,7 +8763,11 @@ function updateAllyRevive(dt){
     if (!a.dead) continue;
     if (a.revBreak > 0) a.revBreak -= dt;
     var d = Math.hypot(a.tombX - px, a.tombY - py);
-    if (d > 25){ allyRevive(a, 0.3); continue; }        // 换图/远离：直接归队复活
+    var sameScene = (!a.scene || a.scene === sceneKey());
+    // v122：只有换图/爬塔层数变化，或回城在安全屋里且离得很远，才直接归队；同图走远不再秒复活
+    if (!sameScene || (isSafe(px, py) && d > 15)){ allyRevive(a, 0.3); continue; }
+    if (d > 25 && !a.farTip){ a.farTip = 1; toast(allyDef(a.cls).name + ' 的墓碑在 ' + Math.round(d) + ' 格外，回来站 3 秒可复活', 3000); }
+    if (d <= 25) a.farTip = 0;
     if (autoHang){
       a.autoRevT = (a.autoRevT || 0) + dt;
       if (a.autoRevT >= 30) allyRevive(a, 0.5);   // v103：挂机 30 秒自动救起
@@ -8857,8 +9013,12 @@ function allyDoAttack(a, sk, tgt, def){
   var base = allyBaseHit(a) * 0.62 * (skMul(sk) || 1);
   var col = sk.color || def.col;
   // v103：装备暴击生效（1.6 倍）
-  var __cc = allyEqStats(a).crit;
-  if (__cc > 0 && Math.random() < Math.min(0.6, __cc / 100)){ base *= 1.6; col = '#ffe27a'; }
+  var __ae = allyEqStats(a), __cc = __ae.crit;
+  if (__cc > 0 && Math.random() < Math.min(0.6, __cc / 100)){
+    var __cdm = Math.max(0, Math.min(CAP_OTHER, __ae.critDmg || 0));
+    base *= 1.5 * (1 + __cdm / 200);
+    col = '#ffe27a';
+  }
   var kind = sk.kind;
   if (kind === 'aoe' || kind === 'cone' || kind === 'line' || kind === 'chain' || kind === 'wrath'){
     var R = (sk.radius || sk.len || 2.6), n = 0, i;
@@ -9085,7 +9245,10 @@ function doExchArt(){
     for (var b = 0; b < bag.length; b++) if (bag[b].art === id) inBag = true;
     if (!inBag) pool.push(id);
   }
-  if (!pool.length) for (var j = 0; j < ART_LIST.length; j++) pool.push(ART_LIST[j].id);
+  if (!pool.length){
+    toast('全部 ' + ART_LIST.length + ' 种神器都已拥有，无需再兑换', 3000);
+    return;
+  }
   var pickId = pool[Math.floor(Math.random() * pool.length)];
   player.matter -= ART_EXCH_COST;
   var it = makeArtifact(pickId);
@@ -9306,12 +9469,13 @@ var NPC_LABEL = {
   reforge:  ['洗练师 · 词条洗练', '#d0a8ff'],
   help:     ['游戏说明 · 玩法百科', '#a8e8c0'],
   lottery:  ['物质大转盘', '#d8b4ff'],
+  bestiary: ['图鉴师 · 魔物志', '#8fd0ff'],
   towergate:['通天塔 · 传送门', '#c8b4ff'],
   tower:    ['塔灵', '#bfe8ff']
 };
 /* 每个 NPC 脚下的摊位地垫，让摊位一眼能认出来 */
 var STALL_COL = { shop: '#8a3a2a', stash: '#2f5c63', save: '#7a6428',
-                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52', forge: '#6a3a12', reforge: '#4a2a5a', help: '#1e4a3c', lottery: '#43245e', towergate: '#241a44' };
+                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52', forge: '#6a3a12', reforge: '#4a2a5a', help: '#1e4a3c', lottery: '#43245e', towergate: '#241a44', bestiary: '#1e3350' };
 function drawStallMat(x, y, kind, t){
   var col = STALL_COL[kind] || '#4a3a24';
   ctx.save();
@@ -9466,9 +9630,8 @@ function rerollItemStats(it){
     var raw = meta.lvScale
       ? rnd(b[0], b[1]) * r.mul * (1 + it.level * meta.lvScale)
       : rnd(b[0], b[1]) * r.mul * gmul;
-    it.stats[k] = meta.dp
-      ? Math.min(meta.cap, Math.max(0.1, Math.round(raw * 10) / 10))
-      : Math.max(1, Math.round(raw));
+    it.stats[k] = isPctStat(k) ? clampPctStat(k, raw, it.level)
+                  : Math.max(1, Math.round(raw));
   }
   return it.stats;
 }
@@ -9476,8 +9639,8 @@ function statLine(it){
   var out = [];
   for (var k in it.stats){
     var m = STAT_META[k];
-    if (!m) continue;
-    out.push(m.label + ' +' + (m.flat ? Math.round(it.stats[k]) : fmtStat(it.stats[k]) + '%'));
+    if (!m || !(it.stats[k] > 0)) continue;
+    out.push(m.label + ' +' + (m.flat ? Math.max(1, Math.round(it.stats[k])) : fmtStat(Math.max(0.1, it.stats[k])) + '%'));
   }
   return out.join('　');
 }
@@ -9621,6 +9784,7 @@ document.addEventListener('keydown', function(e){
   if (e.key === 'Escape') closeSettings();
   if (e.key === 'Escape' && guideOpen) closeGuide();
   if (e.key === 'Escape' && talOpen) closeTal();
+  if (e.key === 'Escape' && bestiaryOpen) closeBestiary();
 });
 function drawGuideNpc(x, y, t){
   ctx.fillStyle = 'rgba(0,0,0,.34)';
@@ -9733,7 +9897,7 @@ function guideHtml(idx){
       '<tr><td>队友血量</td><td>按等级成长（70 + 等级×7），怪物会把队友当目标、远程子弹也会打队友</td></tr>' +
       '<tr><td>倒地</td><td>队友阵亡原地留墓碑，不会自动爬起来</td></tr>' +
       '<tr><td>复活</td><td>人物站到墓碑上满 <em>3 秒</em> 复活，队友以 50% 血量起身；读条中被打断会清零重来</td></tr>' +
-      '<tr><td>走远</td><td>离墓碑超过 25 格（如换图、爬塔失败回城）队友自动归队复活，30% 血量</td></tr>' +
+      '<tr><td>换图/回城</td><td>换地图、爬塔上下层、或回城站在安全屋且离得远，队友自动归队复活（30% 血量）；<b>同图走远不会自动复活</b></td></tr>' +
       '<tr><td>闪避</td><td>队友有 <em>50%</em> 概率闪避 BOSS 技能与怪物子弹（短距侧闪，1.4 秒冷却）</td></tr>' +
       '<tr><td>背包满</td><td>挂机时背包满 500 件 会自动回城（塔内则退出塔）、走到商人身边自动回收并自动修理；<em>回收只给半价</em>、<em>自动修理按 2 倍收费</em>，处理完继续挂机</td></tr>' +
       '<tr><td>挂机</td><td>挂机模式下队友倒地 <em>30 秒</em>后自动被救起（50% 血量），无需站墓碑</td></tr>' +
@@ -9743,6 +9907,30 @@ function guideHtml(idx){
       '<table>' +
       '<tr><td>近战怪</td><td>必须贴身（1 格内）才会造成伤害，隔空不掉血</td></tr>' +
       '<tr><td>远程怪</td><td>发射固定直线子弹，可横向走位躲开</td></tr>' +
+      '</table>' +
+      '<h4>掉落概率（戴上幸运戒指全部翻倍，封顶 100%）</h4>' +
+      '<table>' +
+      '<tr><td>装备·普通怪</td><td>白 <em>14%</em> / 绿 <em>20%</em> / 蓝 <em>28%</em> / 紫 <em>36%</em> / 金、红 <em>50%</em>（每只掉 1 件的概率）</td></tr>' +
+      '<tr><td>装备·BOSS</td><td>必掉 1 件；超级 BOSS 必掉 <em>2 件</em></td></tr>' +
+      '<tr><td>品质权重·小怪</td><td>白 47.9% / 绿 29.2% / 蓝 12.5% / 紫 5.2% / 金 3.1% / 橙 1.5% / 红 0.52% / 粉 0.16%</td></tr>' +
+      '<tr><td>品质·BOSS</td><td>紫 45% / 金 30% / 橙 18% / 红 6% / 粉 1%</td></tr>' +
+      '<tr><td>品质·超级BOSS</td><td>金 30% / 橙 32% / 红 26% / 粉 12%</td></tr>' +
+      '<tr><td>技能书</td><td>BOSS、超级 BOSS 均为 <em>1%</em>（幸运翻倍 2%），只掉还没学会的技能书</td></tr>' +
+      '<tr><td>神器</td><td>BOSS、超级 BOSS 均为 <em>0.5%</em>（幸运翻倍 1%）；<b>可重复掉落</b>（已拥有的还会再掉，重复的可以给队友或换着穿）</td></tr>' +
+      '<tr><td>物质</td><td>只有 BOSS 掉：BOSS 必掉 1 个，超级 BOSS 必掉 2 个；<b>小怪不掉物质</b></td></tr>' +
+      '<tr><td>药瓶</td><td>BOSS <em>10%</em>，超级 BOSS <em>20%</em>；每种药瓶只会获得一次</td></tr>' +
+      '<tr><td>鞭尸戒指</td><td>击杀时 <em>1%</em> 额外多掉一件更好的装备</td></tr>' +
+      '<tr><td>图鉴奖励</td><td>集满 <em>1 张地图</em>（11 张卡）→ 物攻或魔攻 +100（按职业）；满 <em>10 张地图</em> 再 +50；满 <em>20 张地图</em> 再 +100</td></tr>' +
+      '<tr><td>图鉴卡</td><td>共 220 张（20 张地图 × 10 种怪 + 1 只 BOSS）。<b>只掉当前地图未收录的</b>：普通怪 <em>0.1%</em>、蓝怪以上 <em>0.15%</em>、BOSS <em>0.8%</em>、超级 BOSS <em>2%</em>，单张地图约 3~6 小时集满</td></tr>' +
+      '<tr><td>收藏品</td><td>每张地图 20 件。挂机时每 <em>12 分钟</em>自动收 1 件（约 4 小时收满一张图），手动走过去拾取不受影响</td></tr>' +
+      '<tr><td>BOSS 刷新</td><td>任意击杀 50 只刷 1 只 BOSS；累计击杀 5 只 BOSS 刷 1 只超级 BOSS</td></tr>' +
+      '</table>' +
+      '<h4>词条上限与经验规则</h4>' +
+      '<table>' +
+      '<tr><td>单件词条上限</td><td>百分比词条单件 <em>1%~17%</em>（全身 12 件满装合计约 200%，不是单件 200%）</td></tr>' +
+      '<tr><td>等级分段</td><td>装备 1~20 级 1~7%、21~40 级 1~8%、41~60 级 1~9%、61~80 级 1~10%、81~100 级 1~11%、101~120 级 1~12%、121~140 级 1~13%、141~160 级 1~14%、161~180 级 1~15%、181~200 级 1~16%，封顶 17%</td></tr>' +
+      '<tr><td>暴击伤害</td><td>新增词条，全身叠加最多 <em>200%</em>（单件同样按等级 1%~17%）。暴击基础 <em>1.5 倍</em>伤害，暴击伤害满 200% 时暴击变 <em>3 倍</em></td></tr>' +
+      '<tr><td>经验</td><td>怪物等级比你低 <em>40 级及以上</em>时不给经验（刷低级怪不再升级）</td></tr>' +
       '</table>';
   }
   if (idx === 1){
@@ -9753,6 +9941,7 @@ function guideHtml(idx){
       '<tr><td>存档·读档 (88,73)</td><td>10 个存档位；账号登录后可云同步到其他电脑</td></tr>' +
       '<tr><td>物质兑换 (88,78)</td><td>1000 物质换 1 件神器；物质由 BOSS 掉落（BOSS 1~2 个）</td></tr>' +
       '<tr><td>战友招募 (88,83)</td><td>招募队友（最多 3 人），可给队友换装、选技能</td></tr>' +
+      '<tr><td>图鉴师 (71,88)</td><td>查看魔物志：20 张地图各 10 种怪 + 1 只 BOSS 共 220 张，击杀怪物掉落收录</td></tr>' +
       '<tr><td>物质大转盘 (85,88)</td><td>每次 10 物质抽 1 次：物质 +5 / +10、精良~神话装备、随机技能书、随机神器、逆天装备；扇区越大越常见</td></tr>' +
       '<tr><td>衣橱 (68,83)</td><td>换皮肤，自己和队友都能换；每累计击杀 1000 只解锁 1 款</td></tr>' +
       '<tr><td>强化师 (71,69)</td><td>装备品质强化（白→绿→蓝→紫→金→橙→红→粉），词条重掷</td></tr>' +
@@ -9878,8 +10067,8 @@ function rollAffixValue(k, level, rar){
   var raw = m.lvScale
     ? rnd(m.base[0], m.base[1]) * rar.mul * (1 + level * m.lvScale)
     : rnd(m.base[0], m.base[1]) * rar.mul * gmul;
-  return m.dp ? Math.min(m.cap, Math.max(0.1, Math.round(raw * 10) / 10))
-              : Math.max(1, Math.round(raw));
+  return isPctStat(k) ? clampPctStat(k, raw, level)
+                      : Math.max(1, Math.round(raw));
 }
 /* 词条条数：1 ~ 该品质上限；锁定词条必然保留，条数不足锁数时按锁数补满 */
 function reforgeRollStats(it){
@@ -10445,6 +10634,211 @@ function repairAll(){
 }
 document.getElementById('closeNpc').addEventListener('click', closeNpc);
 
+/* ================= 图鉴 · 魔物志（v125） ================= */
+var BESTIARY_NPC = { x: 71, y: 88 };     // 图鉴师：南墙 左
+var bestiary = {};                        // '地图_m序号' / '地图_boss' -> 1
+var BEST_DROP = 0.0010;                   // 普通怪 0.1%（单张地图约 3~6 小时集满 11 张）
+var BEST_ELITE = 0.0015, BEST_BOSS = 0.008, BEST_SUPER = 0.02;
+var bestiaryOpen = false;
+function bestiaryTotal(){ return BIOMES.length * 11; }
+function bestiaryCount(){
+  var n = 0;
+  for (var k in bestiary) if (bestiary[k]) n++;
+  return n;
+}
+function bestiaryKeyOf(bi, k){ return bi + '_' + k; }
+function bestiaryNameOf(bi, k){
+  if (k === 'boss') return bossName(bi);
+  var row = MON[bi] || MON[0];
+  var n = parseInt(String(k).replace('m', ''), 10) || 0;
+  var s = (row[n] || row[0]).split('|');
+  return s[0];
+}
+function bestiaryColorOf(bi, k){
+  if (k === 'boss') return '#ff9ad8';
+  var row = MON[bi] || MON[0];
+  var n = parseInt(String(k).replace('m', ''), 10) || 0;
+  var s = (row[n] || row[0]).split('|');
+  return s[2] || '#ffe08a';
+}
+/* 图鉴只掉「当前地图」未收录的卡片：每张地图 11 张，约 3~6 小时集满 */
+function bestiaryMissing(bi){
+  var b = (typeof bi === 'number') ? bi : mapIndex;
+  var arr = [];
+  for (var i = 0; i < 10; i++){
+    var k = bestiaryKeyOf(b, 'm' + i);
+    if (!bestiary[k]) arr.push({ key: k, bi: b, name: bestiaryNameOf(b, 'm' + i), boss: false });
+  }
+  var kb = bestiaryKeyOf(b, 'boss');
+  if (!bestiary[kb]) arr.push({ key: kb, bi: b, name: bestiaryNameOf(b, 'boss'), boss: true });
+  return arr;
+}
+/* 掉落的图鉴从当前地图未收录里随机 */
+function bestiaryDrop(m, n){
+  var mapsBefore = bestiaryDoneMaps();
+  for (var c = 0; c < n; c++){
+    var miss = bestiaryMissing();
+    if (!miss.length) return;
+    var e = miss[ri(0, miss.length - 1)];
+    bestiary[e.key] = 1;
+    var col = e.boss ? '#ff9ad8' : '#ffe08a';
+    addFx('summon', m.x, m.y, 0.6, col);
+    addFloat(m.x, m.y - 1.3 - c * 0.45, '图鉴 ' + e.name, col, 14);
+    sfx('cast');
+    toast('📖 图鉴收录：' + e.name + '（' + BIOMES[e.bi].n + '）　进度 ' +
+          bestiaryCount() + ' / ' + bestiaryTotal(), 1900);
+  }
+  var mapsAfter = bestiaryDoneMaps();
+  if (mapsAfter > mapsBefore){
+    recompute();
+    var bbb = bestiaryBonus();
+    toast('🏅 图鉴集满 ' + mapsAfter + ' 张地图：' + (physDmgClass() ? '物攻' : '魔攻') +
+          ' 累计 +' + bbb.total + '（每图 +100' +
+          (mapsAfter >= 10 ? '，满 10 图 +50' : '') + (mapsAfter >= 20 ? '，满 20 图 +100' : '') + '）', 4200);
+  }
+  if (bestiaryCount() >= bestiaryTotal()) toast('🏆 图鉴全部集齐！魔物志达成', 4200);
+}
+/* 图鉴奖励：集满一张地图 → 物攻 / 魔攻 +100；满 10 张地图再 +50；满 20 张再 +100 */
+function bestiaryMapDone(bi){
+  for (var i = 0; i < 10; i++) if (!bestiary[bestiaryKeyOf(bi, 'm' + i)]) return false;
+  return !!bestiary[bestiaryKeyOf(bi, 'boss')];
+}
+function bestiaryDoneMaps(){
+  var n = 0;
+  for (var bi = 0; bi < BIOMES.length; bi++) if (bestiaryMapDone(bi)) n++;
+  return n;
+}
+function bestiaryBonus(){
+  var maps = bestiaryDoneMaps();
+  var v = maps * 100;
+  if (maps >= 10) v += 50;
+  if (maps >= 20) v += 100;
+  var phys = physDmgClass();
+  return { maps: maps, total: v, atk: phys ? v : 0, mag: phys ? 0 : v };
+}
+function bestiaryKillShot(m){
+  if (bestiaryMissing(mapIndex).length === 0) return;
+  var p = m.boss ? (m.isSuper ? BEST_SUPER : BEST_BOSS)
+                 : ((m.tier || 0) >= 2 ? BEST_ELITE : BEST_DROP);
+  if (Math.random() < p) bestiaryDrop(m, 1);
+}
+/* ---------- 面板 ---------- */
+function ensureBestiaryDom(){
+  if (document.getElementById('btWrap')) return;
+  var css = document.createElement('style');
+  css.textContent =
+    '#btWrap{position:fixed;inset:0;z-index:65;display:none;align-items:center;justify-content:center;' +
+    'background:rgba(6,6,10,.84);padding:12px;}' +
+    '#btWrap.on{display:flex;}' +
+    '.btCard{width:min(780px,96vw);max-height:88vh;display:flex;flex-direction:column;' +
+    'background:linear-gradient(180deg,#1a1a22,#0e0e14);border:1px solid #4a5a7a;border-radius:12px;' +
+    'box-shadow:0 0 26px rgba(120,170,255,.18);}' +
+    '.btHead{padding:13px 16px 8px;border-bottom:1px solid #2a3242;}' +
+    '.btTitle{font:700 18px/1.3 "Microsoft YaHei",sans-serif;color:#dbe8ff;text-align:center;letter-spacing:3px;}' +
+    '.btSub{font:12px/1.6 "Microsoft YaHei",sans-serif;color:#8fa0b8;text-align:center;margin-top:6px;}' +
+    '.btList{overflow:auto;padding:8px 12px;}' +
+    '.btSec{margin:4px 0 10px;}' +
+    '.btSecHd{font:700 12px/1.6 "Microsoft YaHei",sans-serif;color:#ffd479;border-left:3px solid #ffd479;' +
+    'padding-left:7px;margin:6px 2px 6px;}' +
+    '.btSecHd span{color:#8fa0b8;font-weight:400;}' +
+    '.btGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;}' +
+    '.btCell{padding:7px 6px;border-radius:7px;background:rgba(255,255,255,.03);border:1px solid #2a3242;' +
+    'text-align:center;}' +
+    '.btCell.got{background:rgba(120,170,255,.09);border-color:#3f5a8a;}' +
+    '.btCell.boss{border-color:#6a3a5a;}' +
+    '.btCell.boss.got{background:rgba(255,120,200,.10);border-color:#8a4a72;}' +
+    '.btName{font:700 12px/1.5 "Microsoft YaHei",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+    '.btTag{font:10px/1.4 "Microsoft YaHei",sans-serif;color:#6f7f96;margin-top:2px;}' +
+    '.btFoot{padding:10px;text-align:center;border-top:1px solid #2a3242;}' +
+    '.btBtn{padding:7px 22px;border-radius:8px;border:1px solid #4a5a7a;color:#cfdcea;' +
+    'font:13px/1 "Microsoft YaHei",sans-serif;cursor:pointer;}' +
+    '.btBtn:hover{border-color:#8fb8ff;color:#fff;}';
+  document.head.appendChild(css);
+  var d = document.createElement('div');
+  d.id = 'btWrap';
+  d.innerHTML = '<div class="btCard"><div class="btHead">' +
+    '<div class="btTitle">图 鉴 · 魔 物 志</div>' +
+    '<div class="btSub" id="btSub"></div></div>' +
+    '<div class="btList" id="btList"></div>' +
+    '<div class="btFoot"><span class="btBtn" id="btClose">关闭</span></div></div>';
+  document.body.appendChild(d);
+  document.getElementById('btClose').addEventListener('click', closeBestiary);
+}
+function openBestiary(){
+  if (!started) return;
+  ensureBestiaryDom();
+  bestiaryOpen = true;
+  renderBestiary();
+  document.getElementById('btWrap').classList.add('on');
+}
+function closeBestiary(){
+  bestiaryOpen = false;
+  var el = document.getElementById('btWrap');
+  if (el) el.classList.remove('on');
+}
+function renderBestiary(){
+  var sub = document.getElementById('btSub'), list = document.getElementById('btList');
+  if (!sub || !list) return;
+  var got = bestiaryCount(), tot = bestiaryTotal();
+  var pct = Math.round(got / tot * 100);
+  sub.innerHTML = '已收录 <b style="color:#8fd0ff">' + got + '</b> / ' + tot +
+    '　完成度 <b style="color:#8fd0ff">' + pct + '%</b>　·　集满地图 <b style="color:#ffd479">' +
+    bestiaryDoneMaps() + ' / ' + BIOMES.length + '</b>　·　只掉<b>当前地图</b>未收录的卡，普通怪 ' +
+    (BEST_DROP * 100).toFixed(2) + '%、蓝怪以上 ' + (BEST_ELITE * 100).toFixed(2) +
+    '%、BOSS ' + (BEST_BOSS * 100) + '%、超级 BOSS ' + (BEST_SUPER * 100) +
+    '%，单图约 3~6 小时集满<br>集满 1 张地图：' + (physDmgClass() ? '物攻' : '魔攻') +
+    ' +100；满 10 张再 +50；满 20 张再 +100（当前累计 <b style="color:#ffd479">+' +
+    bestiaryBonus().total + '</b>）';
+  var html = '';
+  for (var bi = 0; bi < BIOMES.length; bi++){
+    var n = 0;
+    for (var i = 0; i < 10; i++) if (bestiary[bestiaryKeyOf(bi, 'm' + i)]) n++;
+    if (bestiary[bestiaryKeyOf(bi, 'boss')]) n++;
+    html += '<div class="btSec"><div class="btSecHd">' + BIOMES[bi].n +
+      '　<span>Lv.' + BIOMES[bi].lv0 + '-' + BIOMES[bi].lv1 + '　' + n + '/11</span></div>' +
+      '<div class="btGrid">';
+    for (var j = 0; j < 10; j++){
+      var k1 = bestiaryKeyOf(bi, 'm' + j), g1 = !!bestiary[k1];
+      html += '<div class="btCell' + (g1 ? ' got' : '') + '"><div class="btName" style="color:' +
+        (g1 ? bestiaryColorOf(bi, 'm' + j) : '#5d6a7a') + '">' + (g1 ? bestiaryNameOf(bi, 'm' + j) : '？？？') +
+        '</div><div class="btTag">' + (g1 ? '已收录' : '未收录') + '</div></div>';
+    }
+    var kb = bestiaryKeyOf(bi, 'boss'), gb = !!bestiary[kb];
+    html += '<div class="btCell boss' + (gb ? ' got' : '') + '"><div class="btName" style="color:' +
+      (gb ? '#ff9ad8' : '#5d6a7a') + '">' + (gb ? bestiaryNameOf(bi, 'boss') : '？？？') +
+      '</div><div class="btTag">BOSS</div></div>';
+    html += '</div></div>';
+  }
+  list.innerHTML = html;
+}
+function drawBestiaryNpc(x, y, t){
+  ctx.fillStyle = 'rgba(0,0,0,.34)';
+  ctx.beginPath(); ctx.ellipse(x, y - 1, 18, 7.6, 0, 0, Math.PI * 2); ctx.fill();
+  R(x - 19, y - 15, 38, 7, '#243040');
+  R(x - 19, y - 8, 38, 2, '#141c26');
+  // 书架
+  R(x - 13, y - 42, 26, 27, '#3a4658');
+  R(x - 11, y - 40, 22, 9, '#1a2230');
+  R(x - 11, y - 28, 22, 9, '#1a2230');
+  R(x - 8, y - 38, 3, 7, '#c86a4a'); R(x - 4, y - 38, 3, 7, '#6aa0d8');
+  R(x + 0, y - 38, 3, 7, '#c8b04a'); R(x + 4, y - 38, 3, 7, '#7ac87a');
+  R(x - 8, y - 26, 3, 7, '#a07ad8'); R(x - 4, y - 26, 3, 7, '#d87a9a');
+  // 悬浮的发光书
+  var pp = 0.5 + Math.sin(t * 2.2) * 0.5;
+  ctx.save();
+  ctx.globalAlpha = 0.30 + pp * 0.35;
+  ctx.fillStyle = '#8fd0ff';
+  ctx.beginPath(); ctx.arc(x + 20, y - 44, 7 + pp * 2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  R(x + 16, y - 49, 9, 7, '#dbe8ff');
+  R(x + 17, y - 48, 7, 5, '#2a3a55');
+  ctx.fillStyle = '#e8f2ff';
+  ctx.font = 'bold 10px "Microsoft YaHei",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.globalAlpha = 0.75 + pp * 0.25;
+  ctx.fillText('图鉴', x, y - 54);
+  ctx.globalAlpha = 1;
+}
 /* ================= 仓库 + 存档（NPC） ================= */
 var KEEPER = { x: 68, y: 78 }, SAVE_NPC = { x: 88, y: 73 };   // 仓库：左墙 中 / 存档：右墙 上
 var EXCH_NPC = { x: 88, y: 78 };     // 物质兑换使：右墙 中
@@ -10646,6 +11040,7 @@ function snapshot(auto){
     towerBest: towerBest,
     towerDaily: { key: towerDailyRefresh().key, used: towerDailyRefresh().used },
     collected: collected,
+    bestiary: bestiary,
     costume: costumeId
   };
 }
@@ -10762,6 +11157,8 @@ function loadSlot(i){
   costumeId = (typeof d.costume === 'number' && COSTUMES[d.costume]) ? d.costume : 0;
   totalKills = Math.max(0, d.totalKills || 0);
   wdTarget = -1; costumeAckInit();
+  bestiary = {};
+  if (d.bestiary) for (var __bk in d.bestiary) if (d.bestiary[__bk]) bestiary[__bk] = 1;
   collected = {};
   if (d.collected) for (var __ck in d.collected){
     if (d.collected[__ck] && d.collected[__ck].length) collected[parseInt(__ck, 10)] = d.collected[__ck].slice();
@@ -10774,6 +11171,7 @@ function loadSlot(i){
   player.baseHp = d.player.baseHp || Math.round(c0.hp + c0.hpG * (player.level - 1));
   player.baseMp = d.player.baseMp || Math.round(c0.mp + c0.mpG * (player.level - 1));
   migrateTaoStats();
+  fixAllItemStats();
   recompute();
   player.hp = Math.min(d.player.hp || player.maxHp, player.maxHp);
   player.mp = Math.min(d.player.mp || player.maxMp, player.maxMp);
@@ -10955,12 +11353,18 @@ function lotAward(idx){
       toast('技能书已全部学会，折算 物质 ×5', 3000);
     }
   } else {
-    var art = ART_LIST[ri(0, ART_LIST.length - 1)];
-    var ai = makeArtifact(art.id);
-    bag.push(ai);
-    got = '神器 · ' + ai.name;
-    addFloat(px, py, '神器！', '#ff8a6a', 22);
-    toast('★★ 抽奖获得神器：' + ai.name, 3600);
+    var ap = artDropPool();
+    if (!ap.length){
+      player.matter = (player.matter || 0) + 10;
+      got = '神器已集齐，折算 物质 ×10';
+      toast('神器已全部拥有，折算 物质 ×10', 3000);
+    } else {
+      var ai = makeArtifact(ap[ri(0, ap.length - 1)]);
+      bag.push(ai);
+      got = '神器 · ' + ai.name;
+      addFloat(px, py, '神器！', '#ff8a6a', 22);
+      toast('★★ 抽奖获得神器：' + ai.name, 3600);
+    }
   }
   document.getElementById('lotResult').textContent = '本次获得：' + got;
   updateHud();
@@ -11714,7 +12118,7 @@ function startGame(clsKey){
   killCount = {}; potion.hp.cd = 0; potion.mp.cd = 0;
   party = []; teamAsked = [0, 0]; panelOwner = -1;
   towerMode = false; towerFloor = 0; towerPortal = null; towerBest = 0; closeTower();
-  collected = {}; collectItems = []; closeCollect(); genCollects();
+  collected = {}; bestiary = {}; collectItems = []; closeCollect(); genCollects();
   costumeId = 0; closeWardrobe(); totalKills = 0; wdTarget = -1; costumeAck = {};
 
   document.getElementById('hint').textContent = c.tip;
@@ -11849,7 +12253,7 @@ function update(dt){
     else if (pnd > 6) pendingNpc = null;
   }
   if (storeOpen) storeTickAcc(dt);
-  collectTick();
+  collectTick(dt);
   // 40 / 80 级自动弹一次招募
   var __slots = teamSlots();
   for (var __ti = 0; __ti < __slots; __ti++){
@@ -12119,6 +12523,11 @@ function render(t){
   var tgx = isoX(TOWER_GATE.x, TOWER_GATE.y) - camX, tgy = isoY(TOWER_GATE.x, TOWER_GATE.y) - camY;
   if (tgx > -140 && tgx < W + 140 && tgy > -140 && tgy < H + 140){
     drawStallMat(tgx, tgy, 'towergate', t); drawTowerGate(tgx, tgy, t);
+  }
+
+  var btx = isoX(BESTIARY_NPC.x, BESTIARY_NPC.y) - camX, bty = isoY(BESTIARY_NPC.x, BESTIARY_NPC.y) - camY;
+  if (btx > -140 && btx < W + 140 && bty > -140 && bty < H + 140){
+    drawStallMat(btx, bty, 'bestiary', t); drawBestiaryNpc(btx, bty, t);
   }
 
   var lgx = isoX(LOT_NPC.x, LOT_NPC.y) - camX, lgy = isoY(LOT_NPC.x, LOT_NPC.y) - camY;
