@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v140</title>
+<title>像素战斗 v141</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -10404,7 +10404,7 @@ function guideHtml(idx){
       '<tr><td>复活</td><td>人物站到墓碑上满 <em>3 秒</em> 复活，队友以 50% 血量起身；读条中被打断会清零重来</td></tr>' +
       '<tr><td>换图/回城</td><td>换地图、爬塔上下层、或回城站在安全屋且离得远，队友自动归队复活（30% 血量）；<b>同图走远不会自动复活</b></td></tr>' +
       '<tr><td>闪避</td><td>队友有 <em>50%</em> 概率闪避 BOSS 技能与怪物子弹（短距侧闪，1.4 秒冷却）</td></tr>' +
-      '<tr><td>背包满</td><td>挂机时背包满 500 件 会自动回城（塔内则退出塔）、走到商人身边自动回收并自动修理；<em>回收只给半价</em>、<em>自动修理按 2 倍收费</em>，处理完继续挂机</td></tr>' +
+      '<tr><td>背包满</td><td>挂机时背包满 500 件 会自动回城（<b>仅野外地图</b>，通天塔内不触发、不会退塔）、走到商人身边自动回收并自动修理；<em>回收只给半价</em>、<em>自动修理按 2 倍收费</em>，处理完继续挂机</td></tr>' +
       '<tr><td>挂机</td><td>挂机模式下队友倒地 <em>30 秒</em>后自动被救起（50% 血量），无需站墓碑</td></tr>' +
       '<tr><td>队友装备</td><td>给队友穿的装备属性全部生效：攻击 / 魔法、生命上限、防御减伤（上限 60%）、增伤、暴击、吸血、回血回蓝</td></tr>' +
       '</table>' +
@@ -12272,16 +12272,18 @@ function tickHangTower(){
 }
 /* ---------- 挂机背包满：自动回城 → 自动回收 → 自动修理 ---------- */
 var hangTownPhase = 0;        // 0 无 / 1 回城后走向商人
+var hangBagTip = 0;           // 塔内背包满提示去重
 var HANG_SELL_MUL = 0.5;      // 挂机回收收益减半
 var HANG_REPAIR_MUL = 2;      // 挂机自动修理价格翻倍
 function startHangTown(){
   hangTownPhase = 1;
   hangTarget = null; targetMob = null; hangLoot = null;
   hangPath = null; hangPathGoal = null; moveTarget = null; casting = null;
-  if (towerMode){
-    exitTower();
-    setHang(true, true);      // 出塔会关挂机，这里重新打开，回城流程继续
-  } else if (!isSafe(px, py)){
+  if (towerMode){             // 塔内不自动回城，直接放弃本次流程
+    hangTownPhase = 0;
+    return;
+  }
+  if (!isSafe(px, py)){
     addFx('summon', px, py, 0.8, '#8fd6ff');
     px = SPAWN.x; py = SPAWN.y;
     for (var i = 0; i < pets.length; i++){
@@ -12344,7 +12346,11 @@ function hangAutoDeal(){
 function tickHang(){
   if (!autoHang || portalOpen || npcOpen || storeOpen) return;
   if (hangTownPhase > 0){ tickHangTown(); return; }
-  if (bag.length >= BAG_MAX){ startHangTown(); return; }
+  if (bag.length >= BAG_MAX){
+    if (towerMode){
+      if (!hangBagTip){ hangBagTip = 1; toast('塔内背包已满：不回城，继续挂机（回城回收只在野外生效）', 3400); }
+    } else { startHangTown(); return; }
+  } else if (hangBagTip){ hangBagTip = 0; }
   if (towerMode){ tickHangTower(); return; }
   if (player.hp < player.maxHp * 0.4 && potSlots[0]) usePotion('hp');
   if (player.mp < player.maxMp * 0.2 && potSlots[1]) usePotion('mp');
