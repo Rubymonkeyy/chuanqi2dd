@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v152</title>
+<title>像素战斗 v154</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -5827,7 +5827,8 @@ function ensureHunterPet(dt){
     if (hunterPetCd > 0) return;
   }
   var d0 = PET_DEF.hawk, mx0 = d0.hpBase + player.level * d0.hpLv;
-  pets.push({ type: 'hawk', fixed: true, x: px + 1.8, y: py + 1.5, cd: 0,
+  var __hs = petSafeSpot(1.6);
+  pets.push({ type: 'hawk', fixed: true, x: __hs.x, y: __hs.y, cd: 0,
               phase: Math.random() * 6, life: 1e9, tauntCd: 1.5,
               maxHp: mx0, hp: mx0 });
   addFx('summon', px + 1.1, py + 0.9, 0.6, '#ffd479');
@@ -5935,6 +5936,39 @@ function isHawkPet(p){ return !!p && p.type === 'hawk'; }
 function petMeleeMul(p){ return isTankyPet(p) ? 0.5 : (isHawkPet(p) ? 0.75 : 1); }
 function petZoneMul(p){ return isTankyPet(p) ? 0.5 : (isHawkPet(p) ? 0.75 : 1); }
 // 只统计玩家自己召唤的（天生宝宝不占名额）
+/* v153：给宠物找一个可站的位置（塔内必须在房间内） */
+function petSafeSpot(spread){
+  var sp = spread || 1.1;
+  for (var k = 0; k < 12; k++){
+    var ang = (Math.PI * 2 / 12) * k;
+    var tx = px + Math.cos(ang) * sp, ty = py + Math.sin(ang) * sp * 0.85;
+    var cx = Math.round(tx), cy = Math.round(ty);
+    if (!walkableCell(cx, cy)) continue;
+    if (towerMode && !inTowerRoom(cx, cy)) continue;
+    return { x: tx, y: ty };
+  }
+  return { x: px, y: py };
+}
+/* v153：宠物归位（换图 / 进塔 / 出塔 / 卡墙时调用） */
+function petsToOwner(spread){
+  if (!pets || !pets.length) return;
+  var sp = spread || 1.1;
+  for (var pi = 0; pi < pets.length; pi++){
+    var p = pets[pi];
+    var ok = false;
+    for (var k = 0; k < 8 && !ok; k++){
+      var ang = (Math.PI * 2 / 8) * k + (pi * 0.7);
+      var tx = px + Math.cos(ang) * sp, ty = py + Math.sin(ang) * sp * 0.8;
+      var cx = Math.round(tx), cy = Math.round(ty);
+      if (!walkableCell(cx, cy)) continue;
+      if (towerMode && !inTowerRoom(cx, cy)) continue;
+      p.x = tx; p.y = ty; ok = true;
+    }
+    if (!ok){ p.x = px; p.y = py; }
+    if (p.vx !== undefined){ p.vx = 0; p.vy = 0; }
+    p.cd = Math.max(p.cd || 0, 0.5);
+  }
+}
 function livePetCount(){ var n = 0; for (var i = 0; i < pets.length; i++) if (!pets[i].fixed) n++; return n; }
 function summonPet(type){
   if (livePetCount() >= PET_MAX){
@@ -5942,7 +5976,8 @@ function summonPet(type){
     return false;
   }
   var d0 = petDef(type), mx0 = d0.hpBase + player.level * d0.hpLv;
-  pets.push({ type: type, fixed: false, x: px + (pets.length ? -0.9 : 0.9), y: py + 0.9,
+  var __ss = petSafeSpot(1.1);
+  pets.push({ type: type, fixed: false, x: __ss.x, y: __ss.y,
               cd: 0, phase: Math.random() * 6, life: PET_LIFE,
               maxHp: mx0, hp: mx0 });
   return true;
@@ -5991,6 +6026,14 @@ function updatePets(dt){
     var atkRange = pd.atkRange;
     var speed = pd.speed;
 
+    // v153：站在不可走的地方（塔外 / 水 / 障碍）就立刻回到主人身边，防止卡死
+    var pcx = Math.round(p.x), pcy = Math.round(p.y);
+    if (!walkableCell(pcx, pcy) || (towerMode && !inTowerRoom(pcx, pcy))){
+      petsToOwner(1.2);
+      addFx('summon', p.x, p.y, 0.4, '#8fd6ff');
+      p.cd = 0.6;
+      continue;
+    }
     // 超过 10 码，直接回到主人身边
     var dOwner = Math.hypot(px - p.x, py - p.y);
     if (dOwner > 10){
@@ -9428,8 +9471,11 @@ function enterTower(floor, fromInside){
   resetTowerScene();
   px = TOWER_ENTRY.x; py = TOWER_ENTRY.y;
   for (var i = 0; i < party.length; i++){
-    party[i].x = px + (i ? 1.2 : -1.2); party[i].y = py - 0.6; party[i].vx = 0; party[i].vy = 0;
+    var __ps = allySafeSpot(px + (i ? 1.2 : -1.2), py - 0.6, 1.5);
+    party[i].x = __ps.x; party[i].y = __ps.y; party[i].vx = 0; party[i].vy = 0;
+    if (party[i].dT !== undefined && party[i].dT < party[i].dDur) party[i].dT = party[i].dDur;
   }
+  petsToOwner(1.2);           // v153：进塔把宝宝一起带进塔内，避免卡在墙外
   portalCool = 2.5; towerCool = 2.5;
   if (towerFloor > towerBest) towerBest = towerFloor;
   if (keepHang) setHang(true, true);
@@ -9452,8 +9498,11 @@ function exitTower(){
   resetTowerScene();
   px = SPAWN.x; py = SPAWN.y;
   for (var i = 0; i < party.length; i++){
-    party[i].x = px + (i ? 1.2 : -1.2); party[i].y = py + 0.8; party[i].vx = 0; party[i].vy = 0;
+    var __es = allySafeSpot(px + (i ? 1.2 : -1.2), py + 0.8, 1.5);
+    party[i].x = __es.x; party[i].y = __es.y; party[i].vx = 0; party[i].vy = 0;
+    if (party[i].dT !== undefined && party[i].dT < party[i].dDur) party[i].dT = party[i].dDur;
   }
+  petsToOwner(1.2);           // v153：出塔把宝宝带回身边
   portalCool = 2.5; towerCool = 2.5;
   sfx('teleport'); musicPlay(mapIndex, false);
   toast('已离开通天塔，回到安全屋', 2400);
@@ -9657,10 +9706,35 @@ function allyDodgeBullets(a){
   }
   return false;
 }
+/* v154：给队友找一个可站的位置（塔内必须在房间内），找不到就退到主人身边 */
+function allySafeSpot(ax, ay, spread){
+  var sp = spread || 1.4;
+  function ok(x, y){
+    var cx = Math.round(x), cy = Math.round(y);
+    if (!walkableCell(cx, cy)) return false;
+    if (towerMode && !inTowerRoom(cx, cy)) return false;
+    return true;
+  }
+  if (ok(ax, ay)) return { x: ax, y: ay };
+  for (var k = 0; k < 16; k++){
+    var ang = (Math.PI * 2 / 16) * k;
+    var tx = ax + Math.cos(ang) * sp, ty = ay + Math.sin(ang) * sp * 0.85;
+    if (ok(tx, ty)) return { x: tx, y: ty };
+  }
+  return petSafeSpot(sp);
+}
 function updateParty(dt){
   for (var i = 0; i < party.length; i++){
     var a = party[i], def = allyDef(a.cls);
     if (a.dead) continue;
+    // v154：队友被顶进墙体 / 甩到通天塔墙外时自动拉回
+    if (!walkableCell(Math.round(a.x), Math.round(a.y)) ||
+        (towerMode && !inTowerRoom(Math.round(a.x), Math.round(a.y)))){
+      var __gs = allySafeSpot(a.x, a.y, 1.4);
+      a.x = __gs.x; a.y = __gs.y; a.vx = 0; a.vy = 0;
+      if (a.dT !== undefined && a.dT < a.dDur) a.dT = a.dDur;
+      addFx('summon', a.x, a.y, 0.25, '#ffe6a8');
+    }
     if (!a.maxHp){ a.maxHp = allyMaxHp(a.cls, a); a.hp = a.maxHp; }
     if (a.hp > a.maxHp) a.hp = a.maxHp;
     /* v136：队友自动回血（每秒）：1 + (等级-1)*0.5 + 最大生命 × 装备回血% */
@@ -9704,7 +9778,9 @@ function updateParty(dt){
     if (a.sealT > 0) a.sealT -= dt;          // 队友正义圣印
     // 离得太远直接跟到身边
     if (Math.hypot(a.x - px, a.y - py) > 11){
-      a.x = px + (i ? -1.5 : 1.5); a.y = py + 1.2;
+      var __ns = allySafeSpot(px + (i ? -1.5 : 1.5), py + 1.2, 1.5);
+      a.x = __ns.x; a.y = __ns.y; a.vx = 0; a.vy = 0;
+      if (a.dT !== undefined && a.dT < a.dDur) a.dT = a.dDur;
     }
     // 选目标
     var tgt = null, bd = 9.5;
