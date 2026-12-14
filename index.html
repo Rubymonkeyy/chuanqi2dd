@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v141</title>
+<title>像素战斗 v147</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -155,6 +155,22 @@ html,body{width:100%;height:100%;overflow:hidden;background:#08090a;overscroll-b
 #panelBody.tab-col .charCol,#panelBody.tab-col .equipCol,#panelBody.tab-col .bagCol{display:none}
 #panelBody.tab-col .colCollect{display:flex}
 #panelBody.tab-char .colCollect,#panelBody.tab-bag .colCollect{display:none}
+#panelBody .colStat{display:none}
+#panelBody.tab-char .colStat,#panelBody.tab-bag .colStat,#panelBody.tab-col .colStat{display:none}
+#panelBody.tab-stat .charCol,#panelBody.tab-stat .equipCol,#panelBody.tab-stat .bagCol,#panelBody.tab-stat .colCollect{display:none}
+#panelBody.tab-stat .colStat{display:flex}
+.colStat{overflow:auto;flex-direction:column;gap:4px}
+.psRow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:5px 9px;
+  border-radius:5px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);font-size:12px}
+.psRow b{color:#f2e7cf;font-weight:600}
+.psRow span{color:#ffd479;font-weight:700}
+.psRow i{font-style:normal;color:rgba(232,220,196,.5);font-size:10.5px}
+.psGroup{font-size:11px;letter-spacing:2px;color:#c8a65e;margin:10px 0 4px}
+.psBtn{margin-top:8px;padding:9px 10px;text-align:center;border-radius:6px;cursor:pointer;font-size:12.5px;
+  color:#1a1208;font-weight:700;letter-spacing:1px;background:linear-gradient(180deg,#ffd479,#d8a13a);
+  border:1px solid #8a6a24}
+.psBtn:hover{filter:brightness(1.1)}
+.psBtn.off{background:rgba(255,255,255,.08);color:rgba(232,220,196,.45);border-color:rgba(255,255,255,.12);cursor:default}
 .colCollect{overflow:auto;gap:6px}
 .pcB{display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding:4px 9px;border-radius:5px;background:rgba(255,255,255,.05);
@@ -842,6 +858,7 @@ body.touch #colBtn{top:248px}
   <div id="panelHead"><b>角色 · 装备</b><span id="closePanel">×</span></div>
   <div id="tabBar">
     <span class="ptab on" data-ptab="char">人物 <em>F10</em></span>
+    <span class="ptab" data-ptab="stat">属性 <em>S</em></span>
     <span class="ptab" data-ptab="bag">背包 <em>F9</em></span>
     <span class="ptab" data-ptab="col">收藏 <em id="colTabNum">0/20</em></span>
   </div>
@@ -862,6 +879,7 @@ body.touch #colBtn{top:248px}
       <div id="bagPager"></div>
       <div id="bagList"></div>
     </div>
+    <div class="col colStat"><div id="psBody"></div></div>
     <div class="col colCollect">
       <div id="pcBody"></div>
     </div>
@@ -1099,6 +1117,8 @@ var MAPW = 156, MAPH = 156;
 var T_GRASS = 0, T_DIRT = 1, T_STONE = 2, T_WATER = 3;
 var BASE_SPEED = 4.8;   // 基础移速 +50%（3.2 → 4.8）
 var CAP_MOVE = 50, CAP_OTHER = 200, CAP_STEAL = 10, CAP_REGEN = 2, CAP_CRIT = 50;
+/* v144：突破 200 级后所有词条上限解除 */
+function capLift(v){ return (player && player.level > LEVEL_SOFT_CAP) ? 1e9 : v; }
 
 var cv = document.getElementById('cv');
 var ctx = cv.getContext('2d', { alpha: false });
@@ -1829,7 +1849,8 @@ var BIOMES = [
   { n:'虚空裂隙', lv0:181, lv1:190, g:['#3a2a5a','#45326b','#2f2249'], d:'#2a2244', s:'#5a4a7a', w:'#8a4ad8', l:'#5a3a8a', sky:'#0a0614' },
   { n:'龙巢终章', lv0:191, lv1:200, g:['#5a2a2a','#6b3434','#4a2222'], d:'#3f241f', s:'#6b5a52', w:'#d8452a', l:'#7a2a1a', sky:'#160606' }
 ];
-var MAX_LEVEL = 200;
+var MAX_LEVEL = 210;        // v144：200 级后靠突破石继续，最高 210
+var LEVEL_SOFT_CAP = 200;   // 打怪经验的封顶等级
 
 /* ================= 每张地图 10 种怪物 ================= */
 var MON = [
@@ -2829,6 +2850,9 @@ function walkableCell(tx, ty){
 
 /* ================= 属性 ================= */
 var STAT_META = {
+  str:         { label: '力量',     cap: 9999, base: [1, 4],  flat: 1 },
+  agi:         { label: '敏捷',     cap: 9999, base: [1, 4],  flat: 1 },
+  int:         { label: '智力',     cap: 9999, base: [1, 4],  flat: 1 },
   moveSpeed:   { label: '移动速度', cap: CAP_MOVE,  base: [2, 6]  },
   atkSpeed:    { label: '攻击速度', cap: CAP_OTHER, base: [5, 14] },
   castSpeed:   { label: '施法速度', cap: CAP_OTHER, base: [5, 14] },
@@ -2847,7 +2871,7 @@ var STAT_META = {
   pdef:        { label: '物防',     cap: 9999, base: [3, 9],  flat: 1 },
   mdef:        { label: '魔防',     cap: 9999, base: [3, 9],  flat: 1 }
 };
-var STAT_KEYS = ['atk', 'mag', 'pdef', 'mdef', 'hp', 'mp',
+var STAT_KEYS = ['str', 'agi', 'int', 'atk', 'mag', 'pdef', 'mdef', 'hp', 'mp',
                  'moveSpeed', 'atkSpeed', 'castSpeed', 'atkDamage', 'magicDamage',
                  'crit', 'critDmg', 'lifeSteal', 'manaSteal', 'hpRegen', 'mpRegen'];
 // v124：单件装备百分比词条上限（12 件合计约 200%），并按装备等级分段放宽
@@ -2913,7 +2937,8 @@ var RARITY = [
   { id: 4, name: '传奇', color: '#ffd23f', mul: 2.85, count: [3, 7], w: 3 },
   { id: 5, name: '神话', color: '#ff9f43', mul: 3.80, count: [3, 8], w: 1.4 },
   { id: 6, name: '不朽', color: '#ff4a4a', mul: 5.20, count: [4, 9], w: 0.5 },
-  { id: 7, name: '逆天', color: '#ff5ad8', mul: 7.00, count: [5, 10], w: 0.15 }
+  { id: 7, name: '逆天', color: '#ff5ad8', mul: 7.00, count: [5, 10], w: 0.15 },
+  { id: 8, name: '超神', color: '#3ad35a', mul: 9.50, count: [19, 19], w: 0 }   // v145：熔火之心，固定满属性
 ];
 var SLOTS = [
   { id: 'weapon',   tag: '武器', word: '战刃' },
@@ -2955,6 +2980,17 @@ function slotWordById(id){
   return '装备';
 }
 function itemName(id, lv){ return tierName(lv) + slotWordById(id); }
+/* v145：超神装「熔火之心」——属性固定，不随机、不洗练、不强化 */
+var SUPER_LV = 205;
+function makeSuperItem(slotId){
+  var st = { str: 200, agi: 200, int: 200,
+             atk: 500, mag: 500, pdef: 400, mdef: 400, hp: 3000, mp: 3000,
+             moveSpeed: 15, atkSpeed: 20, castSpeed: 20, atkDamage: 20, magicDamage: 20,
+             crit: 20, critDmg: 20, lifeSteal: 10, manaSteal: 10, hpRegen: 5, mpRegen: 5 };
+  var sid = slotId || pick(SLOTS).id;
+  return { id: itemSeq++, slot: sid, rarity: 8, level: SUPER_LV, super: 1,
+           name: '熔火之心·' + slotWordById(sid), stats: st, dur: 100, maxDur: 100 };
+}
 
 var stats = { moveSpeed: 0, atkSpeed: 0, castSpeed: 0, atkDamage: 0, magicDamage: 0,
               crit: 0, lifeSteal: 0, manaSteal: 0, hpRegen: 0, mpRegen: 0,
@@ -3294,6 +3330,7 @@ function artSpawnClones(){
   toast('一气化三清：分身 ×2 出战，持续 10 秒', 2400);
 }
 function updateClones(dt){
+  for (var ck in artCd) if (artCd[ck] > 0) artCd[ck] = Math.max(0, artCd[ck] - dt);
   if (!clones.length) return;
   for (var i = clones.length - 1; i >= 0; i--){
     var c = clones[i];
@@ -3321,7 +3358,7 @@ function updateClones(dt){
     }
     if (c.cd > 0) continue;
     c.cd = 0.9;
-    var dm = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * rnd(0.9, 1.1)));
+    var dm = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * rnd(0.9, 1.1) + skAttr('phys')));
     dm = hitFor(tgt, dm);
     if (dm > 0){
       tgt.hp -= dm; tgt.hit = 0.16;
@@ -3925,20 +3962,20 @@ function recompute(){
   s.lifeSteal = (s.lifeSteal || 0) + (TA.lifeSteal || 0);
   s.hpRegen = (s.hpRegen || 0) * (1 + (TA.regenPct || 0) / 100);
   s.mpRegen = (s.mpRegen || 0) * (1 + (TA.regenPct || 0) / 100);
-  s.moveSpeed = Math.min(s.moveSpeed, CAP_MOVE);
+  s.moveSpeed = Math.min(s.moveSpeed, capLift(CAP_MOVE));
   ['atkSpeed', 'castSpeed', 'atkDamage', 'magicDamage'].forEach(function(k){
-    s[k] = Math.min(s[k], CAP_OTHER);
+    s[k] = Math.min(s[k], capLift(CAP_OTHER));
   });
   // 暴击率：全身叠加，最高 50%
-  s.crit = Math.min(CAP_CRIT, Math.round((s.crit || 0) * 10) / 10);
+  s.crit = Math.min(capLift(CAP_CRIT), Math.round((s.crit || 0) * 10) / 10);
   // 暴击伤害：全身叠加，最高 200%
-  s.critDmg = Math.min(CAP_OTHER, Math.round((s.critDmg || 0) * 10) / 10);
+  s.critDmg = Math.min(capLift(CAP_OTHER), Math.round((s.critDmg || 0) * 10) / 10);
   // 吸血 / 吸蓝：全身叠加，最高 10%
-  s.lifeSteal = Math.min(s.lifeSteal, CAP_STEAL);
-  s.manaSteal = Math.min(s.manaSteal, CAP_STEAL);
+  s.lifeSteal = Math.min(s.lifeSteal, capLift(CAP_STEAL));
+  s.manaSteal = Math.min(s.manaSteal, capLift(CAP_STEAL));
   // 回血 / 回蓝：合计封顶每秒 2%
-  s.hpRegen = Math.min(s.hpRegen, CAP_REGEN);
-  s.mpRegen = Math.min(s.mpRegen, CAP_REGEN);
+  s.hpRegen = Math.min(s.hpRegen, capLift(CAP_REGEN));
+  s.mpRegen = Math.min(s.mpRegen, capLift(CAP_REGEN));
   s.hpRegen = Math.round(s.hpRegen * 10) / 10;
   s.mpRegen = Math.round(s.mpRegen * 10) / 10;
   // 收藏系统：永久被动加成
@@ -3946,7 +3983,7 @@ function recompute(){
   if (cb.atkDmg) s.atkDamage += cb.atkDmg;
   if (cb.magDmg) s.magicDamage += cb.magDmg;
   if (cb.move) s.moveSpeed += cb.move;
-  if (cb.steal) s.lifeSteal = Math.min(CAP_STEAL, s.lifeSteal + cb.steal);
+  if (cb.steal) s.lifeSteal = Math.min(capLift(CAP_STEAL), s.lifeSteal + cb.steal);
   if (cb.regen) s.hpRegen += cb.regen;
   if (cb.def) s.pdef += cb.def;
   if (cb.mdef) s.mdef += cb.mdef;
@@ -3960,6 +3997,12 @@ function recompute(){
   if (__cb){
     if (clsIsMagic(classKey)) s.mag += __cb; else s.atk += __cb;
   }
+  // v142：力量 / 敏捷 / 智力 → 物攻 / 暴击 / 魔攻（装备词条 + 人物属性）
+  var __A = attrTotals();
+  s.atk += (s.str || 0) + __A.str;
+  s.mag += (s.int || 0) + __A.int;
+  s.crit = (s.crit || 0) + ((s.agi || 0) + __A.agi) * 0.1;
+  s.crit = Math.min(capLift(CAP_CRIT), Math.round((s.crit || 0) * 10) / 10);
   s.setDmg = setDmgPct(equipped);
   var wset = weaponSetInfo(equipped);
   if (wset){ s.setWa = wset; s.pdef += wset.def; s.mdef += Math.round(wset.def * 0.6); }
@@ -3991,7 +4034,7 @@ function recompute(){
 /* ================= 职业 ================= */
 var CLASSES = {
   warrior: {
-    key: 'warrior', name: '战士', icon: '⚔',
+    key: 'warrior', name: '战士', icon: '⚔', attrG: { str: 2.3, agi: 1.7, int: 1.0 },
     hp: 180, hpG: 17, mp: 40, mpG: 3,
     atk: 22, atkG: 4.6, mag: 6, magG: 1.2,
     chr: { shirt: '#b04a34', shirtLo: '#8a3423' },
@@ -3999,7 +4042,7 @@ var CLASSES = {
     tip: 'WASD 移动　·　点击怪物攻击　·　1/2/3 技能　·　右键技能可自动释放　·　技能书只由 BOSS 掉落　·　E 装备栏'
   },
   mage: {
-    key: 'mage', name: '法师', icon: '✦',
+    key: 'mage', name: '法师', icon: '✦', attrG: { str: 0.8, agi: 0.7, int: 3.5 },
     hp: 110, hpG: 8, mp: 110, mpG: 8,
     atk: 10, atkG: 2.0, mag: 18, magG: 5.5,
     chr: { shirt: '#5a4fbf', shirtLo: '#433a9b' },
@@ -4007,7 +4050,7 @@ var CLASSES = {
     tip: 'WASD 移动　·　点击怪物锁定　·　1 火球 2 雷电 3 冰咆哮　·　右键技能可自动释放　·　技能书只由 BOSS 掉落　·　E 装备栏'
   },
   taoist: {
-    key: 'taoist', name: '道士', icon: '☯',
+    key: 'taoist', name: '道士', icon: '☯', attrG: { str: 0.7, agi: 1.0, int: 3.3 },
     hp: 140, hpG: 11, mp: 80, mpG: 5,
     atk: 14, atkG: 3.0, mag: 14, magG: 4.0,
     chr: { shirt: '#4e8f5a', shirtLo: '#3b7046' },
@@ -4015,7 +4058,7 @@ var CLASSES = {
     tip: 'WASD 移动　·　1 治愈 2 火符 3 骷髅 4 神兽　·　召唤兽上限 2 只　·　右键技能可自动释放　·　技能书只由 BOSS 掉落'
   },
   rogue: {
-    key: 'rogue', name: '盗贼', icon: '🗡',
+    key: 'rogue', name: '盗贼', icon: '🗡', attrG: { str: 2.0, agi: 2.5, int: 0.5 },
     hp: 145, hpG: 11, mp: 80, mpG: 5,
     atk: 19, atkG: 4.0, mag: 8, magG: 1.4,
     chr: { shirt: '#3b3b4a', shirtLo: '#26262f' },
@@ -4023,7 +4066,7 @@ var CLASSES = {
     tip: 'WASD 移动　·　1 背刺 2 割裂 3 闷棍 4 疾跑　·　右键技能可自动释放　·　技能书只由 BOSS 掉落'
   },
   warlock: {
-    key: 'warlock', name: '术士', icon: '🔮',
+    key: 'warlock', name: '术士', icon: '🔮', attrG: { str: 0.6, agi: 1.0, int: 3.4 },
     hp: 120, hpG: 9, mp: 110, mpG: 8,
     atk: 10, atkG: 2.0, mag: 16, magG: 4.8,
     chr: { shirt: '#5a3a7a', shirtLo: '#3f2a58' },
@@ -4031,7 +4074,7 @@ var CLASSES = {
     tip: 'WASD 移动　·　1 暗影箭 2 腐蚀术 3 恐惧 4 吸取生命　·　右键技能可自动释放　·　技能书只由 BOSS 掉落'
   },
   hunter: {
-    key: 'hunter', name: '猎人', icon: '🏹',
+    key: 'hunter', name: '猎人', icon: '🏹', attrG: { str: 2.1, agi: 2.2, int: 0.7 },
     hp: 150, hpG: 12, mp: 90, mpG: 6,
     atk: 18, atkG: 3.6, mag: 8, magG: 1.6,
     chr: { shirt: '#4d6b3c', shirtLo: '#35502a' },
@@ -4039,7 +4082,7 @@ var CLASSES = {
     tip: 'WASD 移动　·　1 奥术射击 2 多重射击 3 冰霜陷阱 4 猎豹守护　·　右键技能可自动释放　·　技能书只由 BOSS 掉落'
   },
   paladin: {
-    key: 'paladin', name: '圣骑士', icon: '🛡',
+    key: 'paladin', name: '圣骑士', icon: '🛡', attrG: { str: 2.2, agi: 1.3, int: 1.5 },
     hp: 200, hpG: 16, mp: 70, mpG: 4,
     atk: 20, atkG: 4.2, mag: 10, magG: 2.0,
     chr: { shirt: '#cfc08a', shirtLo: '#9a8a52' },
@@ -4314,6 +4357,61 @@ function regenOf(){
   if (classKey === 'mage')    return { hp: 1, mp: 2 + (lv - 1) };
   return { hp: 1 + (lv - 1), mp: 1 + (lv - 1) };
 }
+function attrSeed(){ if (!player.attrSeed) player.attrSeed = rollAttrSeed(); return player.attrSeed; }
+function rollAttrSeed(){
+  var g = CLS().attrG || { str: 2, agi: 2, int: 1 };
+  var ks = ['str', 'agi', 'int'];
+  var w = [g.str * 0.6 + 0.6, g.agi * 0.6 + 0.6, g.int * 0.6 + 0.6];
+  var seed = { str: 0, agi: 0, int: 0 };
+  for (var i = 0; i < 20; i++){
+    var tot = w[0] + w[1] + w[2], rv = Math.random() * tot, pickK = 'str';
+    for (var j = 0; j < 3; j++){ rv -= w[j]; if (rv <= 0){ pickK = ks[j]; break; } }
+    seed[pickK]++;
+  }
+  return seed;
+}
+function attrTotals(){
+  var s = attrSeed(), g = CLS().attrG || { str: 0, agi: 0, int: 0 }, n = Math.max(1, player.level || 1) - 1;
+  var r1 = function(v){ return Math.round(v * 10) / 10; };
+  return { str: r1(s.str + g.str * n), agi: r1(s.agi + g.agi * n), int: r1(s.int + g.int * n) };
+}
+/* v143：技能属性加成 —— 1 力量 +0.8 物理技能伤害，1 敏捷 +0.3 物理 / +0.15 魔法，1 智力 +0.8 魔法技能伤害 */
+var SK_ATTR = { physStr: 0.8, physAgi: 0.3, magInt: 0.8, magAgi: 0.15 };
+function attrLine(k){ var A = attrTotals(), s = stats || {}; return (A[k] || 0) + (s[k] || 0); }
+function skAttr(kind){
+  var agi = attrLine('agi');
+  if (kind === 'magic') return attrLine('int') * SK_ATTR.magInt + agi * SK_ATTR.magAgi;
+  return attrLine('str') * SK_ATTR.physStr + agi * SK_ATTR.physAgi;
+}
+/* v144：等级突破 201~210 */
+var BREAK_MAX = 210;
+function breakCost(nextLv){
+  return nextLv <= 205 ? { stone: 10, matter: 2000 } : { stone: 20, matter: 4000 };
+}
+function canBreakLevel(){ return player.level >= LEVEL_SOFT_CAP && player.level < BREAK_MAX; }
+function doBreakLevel(){
+  if (player.level < LEVEL_SOFT_CAP){ toast('先练到 200 级才能突破'); return false; }
+  if (player.level >= BREAK_MAX){ toast('已达等级上限 ' + BREAK_MAX); return false; }
+  var nx = player.level + 1, c = breakCost(nx);
+  var have = player.brk || 0, mat = player.matter || 0;
+  if (have < c.stone){ toast('突破石不足：需要 ' + c.stone + ' 个（现有 ' + have + '，通天塔每爬 50 层 +1）', 3400); return false; }
+  if (mat < c.matter){ toast('物质不足：需要 ' + c.matter + '（现有 ' + mat + '）', 3400); return false; }
+  player.brk = have - c.stone;
+  player.matter = mat - c.matter;
+  player.level = nx;
+  player.exp = 0;
+  player.expNeed = Math.round(24 * Math.pow(nx, 1.62));
+  player.baseHp = (player.baseHp || player.maxHp) + CLS().hpG;
+  player.baseMp = (player.baseMp || player.maxMp) + CLS().mpG;
+  recompute();
+  player.hp = player.maxHp; player.mp = player.maxMp;
+  addFloat(px, py, '突破 Lv.' + nx, '#ffd479', 20);
+  sfx('level');
+  toast('★ 等级突破成功：Lv.' + nx + (nx === LEVEL_SOFT_CAP + 1 ? '（词条上限全部解除）' : ''), 4200);
+  updateHud();
+  if (panelOpen) renderPanel();
+  return true;
+}
 function baseAtk(){ return CLS().atk + (player.level - 1) * CLS().atkG; }
 function baseMagic(){ return CLS().mag + (player.level - 1) * CLS().magG; }
 // 面板属性：装备的 攻击 / 魔法 / 道术 直接加到伤害基数
@@ -4402,10 +4500,10 @@ function mobStats(m, lv, tier){
 var lastCrit = false;        // 最近一次对怪伤害是否暴击
 var lastMissToast = 0;
 function levelGap(m){ return (m.level || 1) - player.level; }
-function playerCritRate(){ return Math.min(CAP_CRIT, stats.crit || 0); }
+function playerCritRate(){ return Math.min(capLift(CAP_CRIT), stats.crit || 0); }
 /* v128：暴击倍率 —— 基础 1.5 倍；暴击伤害词条满 200% 时 3 倍 */
 function critMul(){
-  var cd = Math.max(0, Math.min(CAP_OTHER, stats.critDmg || 0));
+  var cd = Math.max(0, Math.min(capLift(CAP_OTHER), stats.critDmg || 0));
   return 1.5 * (1 + cd / 200);
 }
 
@@ -6112,14 +6210,22 @@ function killMob(m){
   }
   // 神器掉落：只有超级 BOSS 掉落，3%
   var artPoolNow = artDropPoolAll();
-  if (m.boss && artPoolNow.length && Math.random() < lucky(0.005)){   // 神器：BOSS / 超级BOSS 均为 0.5%（可重复）
-    var artIt = makeArtifact(artPoolNow[ri(0, artPoolNow.length - 1)]);
-    dropGround(m.x, m.y, artIt);
-    addFloat(m.x, m.y - 1.8, '神器！', '#ff5ad8', 20);
-    toast('★★ 神器掉落：' + artIt.name + '（掉在地上，靠近拾取）', 4000);
+  // v142：只有超级 BOSS 掉神器 0.5%（幸运翻倍）；普通 BOSS 不掉
+  if (m.isSuper && artPoolNow.length && Math.random() < lucky(0.005)){
+    var artId2 = artPoolNow[ri(0, artPoolNow.length - 1)];
+    if (artOwnedCount(artId2) > 0){                 // 重复神器 → 自动折算 5 物质
+      player.matter = (player.matter || 0) + 5;
+      addFloat(m.x, m.y - 1.8, '物质 +5', '#8fd6ff', 17);
+      toast('★★ 神器重复掉落：' + ((ART_BY_ID[artId2] || {}).name || '神器') + ' 已拥有，自动折算 物质 +5', 3600);
+    } else {
+      var artIt = makeArtifact(artId2);
+      dropGround(m.x, m.y, artIt);
+      addFloat(m.x, m.y - 1.8, '神器！', '#ff5ad8', 20);
+      toast('★★ 神器掉落：' + artIt.name + '（掉在地上，靠近拾取）', 4000);
+    }
   }
   // 图鉴：普通 2.2%、蓝怪以上 3.3%、BOSS 8%、超级 BOSS 20%，只掉未收录的
-  bestiaryKillShot(m);
+  bestiaryKillShot(m, towerMode ? towerSrcMap : mapIndex);
   // 鞭尸戒指：1% 额外掉落更好的装备
   if (artHas('bian') && Math.random() * 100 < ART_P.corpse) corpseDrop(m);
   totalKills++; checkCostumeUnlock();
@@ -6138,7 +6244,7 @@ function killMob(m){
       spawnBoss(1);
     }
   }
-  while (player.exp >= player.expNeed && player.level < MAX_LEVEL){
+  while (player.exp >= player.expNeed && player.level < LEVEL_SOFT_CAP){
     player.exp -= player.expNeed;
     player.level++;
     player.expNeed = Math.round(24 * Math.pow(player.level, 1.62));
@@ -6150,7 +6256,11 @@ function killMob(m){
     if (player.level % 10 === 0) toast('★ 天赋点 +1（按 T 打开天赋树）', 2600);
     sfx('level');
   }
-  if (player.level >= MAX_LEVEL) player.exp = 0;
+  if (player.level >= LEVEL_SOFT_CAP) player.exp = 0;
+  if (player.level >= LEVEL_SOFT_CAP && !player.__brkTip){
+    player.__brkTip = 1;
+    toast('已是 200 级：打开人物面板 → 属性页，用「等级突破」继续升级（突破石 + 物质）', 5200);
+  }
   updateHud();
   if (panelOpen) renderPanel();
 }
@@ -6177,7 +6287,8 @@ function doAttack(m){
   sfx(isRangedClass() ? 'shoot' : 'swing');
   var isMag = (classKey === 'mage' || classKey === 'taoist' || classKey === 'warlock');
   var dmg = (isMag ? magicPower() * (1 + stats.magicDamage / 100)
-                   : atkPower() * (1 + stats.atkDamage / 100)) * rnd(0.9, 1.12);
+                   : atkPower() * (1 + stats.atkDamage / 100)) * rnd(0.9, 1.12) +
+            skAttr(isMag ? 'magic' : 'phys');
   dmg = Math.round(dmg);
   var crit = false;      // 暴击统一由 hitFor 判定（含暴击率词条，上限 50%）
   if (isRangedClass()){            // 远程职业的普通攻击：打出飞行物
@@ -6333,7 +6444,7 @@ function executeSkill(sk){
       var pm = mobs[pi2];
       if (pm.dead || foeBlocked(pm)) continue;
       if (Math.hypot(pm.x - px, pm.y - py) > 2.8) continue;
-      var pd = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * attrDmgMul('phys') * rnd(0.9, 1.12)));
+      var pd = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * attrDmgMul('phys') * rnd(0.9, 1.12) + skAttr('phys')));
       pd = hitFor(pm, pd);
       pm.hp -= pd; pm.hit = 0.16;
       stealOn('phys', pd);
@@ -6364,7 +6475,7 @@ function execSkillEffect(sk){
     if (!t || t.dead) return;
     swingT = 0.24;
     addFx(sk.id === 'lie' ? 'fire' : 'slash', t.x, t.y, 0.35, sk.color);
-    var dmg = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08)));
+    var dmg = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
     dmg = hitFor(t, dmg);
     t.hp -= dmg; t.hit = 0.18;
     stealOn('phys', dmg);
@@ -6396,7 +6507,7 @@ function execSkillEffect(sk){
       if (along < 0.4 || along > len0 + 0.8) continue;
       if (Math.abs(-dx0 * uy0 + dy0 * ux0) > halfW + 0.5) continue;
       if (foeBlocked(lm)) continue;
-      var d0 = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08)));
+      var d0 = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
       d0 = hitFor(lm, d0);
       lm.hp -= d0; lm.hit = 0.18;
       stealOn('phys', d0);
@@ -6410,7 +6521,7 @@ function execSkillEffect(sk){
   if (sk.kind === 'bolt'){
     var t2 = targetMob;
     if (!t2 || t2.dead) return;
-    var dmg2 = Math.max(1, Math.round(magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08)));
+    var dmg2 = Math.max(1, Math.round(magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08) + skAttr('magic')));
     bolts.push({ x: px, y: py, mob: t2, t: 0, dur: 0.26, dmg: dmg2, color: sk.color, vfx: skStyleOf(sk.id) });
     return;
   }
@@ -6418,7 +6529,7 @@ function execSkillEffect(sk){
     var t3 = targetMob;
     if (!t3 || t3.dead) return;
     addFx('lightning', t3.x, t3.y, 0.32, sk.color);
-    var dmg3 = Math.max(1, Math.round(magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08)));
+    var dmg3 = Math.max(1, Math.round(magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08) + skAttr('magic')));
     dmg3 = hitFor(t3, dmg3);
     t3.hp -= dmg3; t3.hit = 0.2;
     stealOn('magic', dmg3);
@@ -6430,7 +6541,7 @@ function execSkillEffect(sk){
     var t4 = targetMob;
     if (!t4 || t4.dead) return;
     addFx('slash', t4.x, t4.y, 0.35, sk.color);
-    var d4 = Math.max(1, Math.round(magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08)));
+    var d4 = Math.max(1, Math.round(magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08) + skAttr('magic')));
     d4 = hitFor(t4, d4);
     t4.hp -= d4; t4.hit = 0.2;
     var heal4 = Math.max(1, Math.round(d4 * 0.5));
@@ -6448,10 +6559,11 @@ function execSkillEffect(sk){
       if (m.dead) continue;
       if (Math.hypot(m.x - px, m.y - py) > sk.radius) continue;
       if (foeBlocked(m)) continue;
-      var isMagic = (classKey === 'mage');
+      var isMagic = clsIsMagic(classKey);
       var base = isMagic ? magicPower() * (1 + stats.magicDamage / 100) * attrDmgMul('magic')
                          : atkPower() * (1 + stats.atkDamage / 100) * attrDmgMul('phys');
-      var d = Math.max(1, Math.round(base * skMul(sk) * lvMul * rnd(0.95, 1.08)));
+      var d = Math.max(1, Math.round(base * skMul(sk) * lvMul * rnd(0.95, 1.08) +
+                                     skAttr(isMagic ? 'magic' : 'phys')));
       d = hitFor(m, d);
       m.hp -= d; m.hit = 0.18;
       stealOn(isMagic ? 'magic' : 'phys', d);
@@ -6482,7 +6594,7 @@ function execSkillEffect(sk){
       var mm6 = mobs[s6];
       if (mm6.dead || foeBlocked(mm6)) continue;
       if (Math.hypot(mm6.x - t6.x, mm6.y - t6.y) > sr6) continue;
-      var d6 = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08)));
+      var d6 = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
       d6 = hitFor(mm6, d6);
       mm6.hp -= d6; mm6.hit = 0.2;
       mm6.stun = sstun;
@@ -6505,7 +6617,7 @@ function execSkillEffect(sk){
     addFx('slash', hop.x, hop.y, 0.3, sk.color);
     for (var bq = 0; bq < bounces && hop; bq++){
       used.push(hop);
-      var dch = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * dmul * attrDmgMul('phys') * rnd(0.95, 1.08)));
+      var dch = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * dmul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
       dch = hitFor(hop, dch);
       hop.hp -= dch; hop.hit = 0.18;
       stealOn('phys', dch);
@@ -6532,7 +6644,8 @@ function execSkillEffect(sk){
     if (!dtg) return;
     var mag0 = (classKey === 'mage' || classKey === 'taoist' || classKey === 'warlock');
     var dps0 = Math.max(1, Math.round((mag0 ? magicPower() * (1 + stats.magicDamage / 100)
-                                              : atkPower() * (1 + stats.atkDamage / 100)) * skMul(sk) * lvMul));
+                                              : atkPower() * (1 + stats.atkDamage / 100)) * skMul(sk) * lvMul +
+                                       skAttr(mag0 ? 'magic' : 'phys')));
     dtg.dot = { dps: dps0, t: sk.dur || 8, acc: 0, color: sk.color };
     addFx('ice', dtg.x, dtg.y, 0.4, sk.color);
     addFloat(dtg.x, dtg.y - 0.45, sk.name, sk.color, 12);
@@ -6552,7 +6665,7 @@ function execSkillEffect(sk){
       var da = Math.atan2(cdy, cdx) - ang0;
       da = Math.atan2(Math.sin(da), Math.cos(da));
       if (Math.abs(da) > (sk.angle || 0.9)) continue;
-      var dcn = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08)));
+      var dcn = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
       dcn = hitFor(cm, dcn);
       cm.hp -= dcn; cm.hit = 0.16;
       stealOn('phys', dcn);
@@ -6625,7 +6738,7 @@ function updateWrath(dt){
     }
     if (best){
       addFx('slash', best.x, best.y, 0.2, '#ffb04a');
-      var wdm = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * attrDmgMul('phys') * rnd(0.95, 1.08)));
+      var wdm = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
       wdm = hitFor(best, wdm);
       best.hp -= wdm; best.hit = 0.14;
       stealOn('phys', wdm);
@@ -6811,6 +6924,7 @@ function npcPoints(){
           { kind:'help', x: HELP_NPC.x, y: HELP_NPC.y },
           { kind:'lottery', x: LOT_NPC.x, y: LOT_NPC.y },
           { kind:'bestiary', x: BESTIARY_NPC.x, y: BESTIARY_NPC.y },
+          { kind:'portal', x: PORTAL.x, y: PORTAL.y },
           { kind:'towergate', x: TOWER_GATE.x, y: TOWER_GATE.y }];
 }
 function npcAt(x, y){
@@ -6849,6 +6963,9 @@ function cvTap(clientX, clientY){
     targetMob = null;
     if (np.kind === 'towergate'){                 // v138：传送门点击即交互，不需要靠近
       pendingNpc = null; moveTarget = null; openNpcByKind('towergate'); return;
+    }
+    if (np.kind === 'portal'){                    // v142：传送阵也改成点击打开
+      pendingNpc = null; moveTarget = null; openPortal(); return;
     }
     if (Math.hypot(px - np.x, py - np.y) <= 2.0){ pendingNpc = null; openNpcByKind(np.kind); }
     else { pendingNpc = np; moveTarget = { x: np.x, y: np.y }; }
@@ -8120,6 +8237,7 @@ function setPanelTab(t){
   panelTab = t;
   document.getElementById('panelBody').className = 'tab-' + t;
   if (t === 'col') renderCollectTab();
+  if (t === 'stat') renderStatSheet();
   Array.prototype.forEach.call(document.querySelectorAll('.ptab'), function(el){
     el.classList.toggle('on', el.getAttribute('data-ptab') === t);
   });
@@ -8325,9 +8443,71 @@ function renderOwnerTabs(){
   if (hb) hb.textContent = panelOwner < 0 ? '角色 · 装备' : '队友 · ' + allyDef(party[panelOwner].cls).name + ' 的装备';
   if (tipEl2) tipEl2.textContent = panelOwner < 0 ? '点击背包装备即穿上' : '点背包即穿给队友';
 }
+function renderStatSheet(){
+  var el = document.getElementById('psBody');
+  if (!el || !started) return;
+  if (ownerIsAlly()){ el.innerHTML = allyStatHtml(party[panelOwner]); return; }
+  var A = attrTotals(), st = stats || {};
+  var phys = !clsIsMagic(classKey);
+  var row = function(name, val, note){
+    return '<div class="psRow"><b>' + name + '</b><span>' + val + '</span>' +
+           (note ? '<i>' + note + '</i>' : '') + '</div>';
+  };
+  var h = '<div class="psGroup">基础属性</div>';
+  h += row('力量', A.str.toFixed(1), '物攻 +' + Math.round(A.str));
+  h += row('敏捷', A.agi.toFixed(1), '暴击 +' + (A.agi * 0.1).toFixed(1) + '%');
+  h += row('智力', A.int.toFixed(1), '魔攻 +' + Math.round(A.int));
+  h += '<div class="psGroup">战斗数值</div>';
+  h += row(phys ? '物理攻击' : '魔法攻击',
+           Math.round((phys ? atkPower() * (1 + (st.atkDamage || 0) / 100)
+                           : magicPower() * (1 + (st.magicDamage || 0) / 100))), '已含装备/属性/套装');
+  h += row('物理攻击基数', Math.round(atkPower()), '基础 ' + Math.round(baseAtk()) + ' + 装备 ' + Math.round(st.atk || 0));
+  h += row('魔法攻击基数', Math.round(magicPower()), '基础 ' + Math.round(baseMagic()) + ' + 装备 ' + Math.round(st.mag || 0));
+  h += row('技能属性加成', phys ? ('+ ' + Math.round(skAttr('phys')))
+                               : ('+ ' + Math.round(skAttr('magic'))),
+           phys ? ('力量 ×' + SK_ATTR.physStr + '　敏捷 ×' + SK_ATTR.physAgi)
+                : ('智力 ×' + SK_ATTR.magInt + '　敏捷 ×' + SK_ATTR.magAgi));
+  h += row('攻击伤害', '+' + fmtStat(st.atkDamage || 0) + '%', '上限 200%');
+  h += row('魔法伤害', '+' + fmtStat(st.magicDamage || 0) + '%', '上限 200%');
+  h += row('暴击率', playerCritRate().toFixed(1) + '%', '上限 50%');
+  h += row('暴击伤害', '+' + fmtStat(st.critDmg || 0) + '%', '暴击 ' + critMul().toFixed(2) + ' 倍');
+  h += row('生命值', Math.round(player.maxHp), '当前 ' + Math.round(player.hp));
+  h += row('魔法值', Math.round(player.maxMp), '当前 ' + Math.round(player.mp));
+  h += row('物防 / 魔防', Math.round(st.pdef || 0) + ' / ' + Math.round(st.mdef || 0));
+  h += row('攻击速度', '+' + fmtStat(st.atkSpeed || 0) + '%', '上限 200%');
+  h += row('施法速度', '+' + fmtStat(st.castSpeed || 0) + '%', '上限 200%');
+  h += row('移动速度', '+' + fmtStat(st.moveSpeed || 0) + '%', '上限 50%');
+  h += row('攻击吸血 / 魔法吸蓝', fmtStat(st.lifeSteal || 0) + '% / ' + fmtStat(st.manaSteal || 0) + '%');
+  h += row('每秒回血 / 回蓝', fmtStat(st.hpRegen || 0) + '% / ' + fmtStat(st.mpRegen || 0) + '%');
+  var db = collectBonus();
+  h += row('收藏加成', (db.atkPct || 0) + '% 攻 / ' + (db.magPct || 0) + '% 魔 / +' + (db.def || 0) + ' 防',
+           collectDoneCount() + ' / ' + BIOMES.length + ' 张地图集满');
+  var bb = bestiaryBonus();
+  h += row('图鉴加成', '+' + bb.total + (phys ? ' 物攻' : ' 魔攻'), bb.maps + ' / ' + BIOMES.length + ' 张地图集满');
+  h += row('物质', Math.round(player.matter || 0), '1000 物质可换神器');
+  h += row('金币', comma(player.gold || 0));
+  h += '<div class="psGroup">等级突破</div>';
+  h += row('等级 / 上限', player.level + ' / ' + BREAK_MAX,
+           player.level >= LEVEL_SOFT_CAP ? (player.level >= BREAK_MAX ? '已满级' : '词条上限已解除') : '200 级后可突破');
+  h += row('突破石', String(player.brk || 0), '通天塔每爬 50 层 +1');
+  if (canBreakLevel()){
+    var nc = breakCost(player.level + 1);
+    var ok = (player.brk || 0) >= nc.stone && (player.matter || 0) >= nc.matter;
+    h += '<div class="psBtn' + (ok ? '' : ' off') + '" id="psBreak">突破到 Lv.' + (player.level + 1) +
+         '　·　突破石 ' + nc.stone + ' ＋ 物质 ' + nc.matter + '</div>';
+  } else if (player.level >= BREAK_MAX){
+    h += '<div class="psBtn off">已达上限 Lv.' + BREAK_MAX + '</div>';
+  } else {
+    h += '<div class="psBtn off">到 200 级后开启突破</div>';
+  }
+  el.innerHTML = h;
+  var pb = document.getElementById('psBreak');
+  if (pb) pb.addEventListener('click', function(){ if (doBreakLevel()) renderStatSheet(); });
+}
 function renderPanel(){
   var i, k, s = '';
   renderOwnerTabs();
+  if (panelTab === 'stat') renderStatSheet();
   if (ownerIsAlly()){
     document.getElementById('statList').innerHTML = allyStatHtml(party[panelOwner]);
     var skListEl = document.getElementById('skillList');
@@ -8799,8 +8979,9 @@ function checkCollectMilestone(doneBefore){
     }
   }
 }
-function collectOne(item){
-  var idx = mapIndex, arr = collectedArr(idx);
+function collectOne(item, idxParam){
+  var idx = (typeof idxParam === 'number') ? idxParam : mapIndex;
+  var arr = collectedArr(idx);
   var doneBefore = collectDoneCount();
   arr.push(item.k);
   var i2 = collectItems.indexOf(item);
@@ -8822,7 +9003,17 @@ function collectOne(item){
 /* v126：挂机时自动收集藏品，每 12 分钟自动收 1 件（单图 20 件约 4 小时） */
 var HANG_COLLECT_SEC = 720, hangCollectT = 0;
 function collectAutoHang(dt){
-  if (!autoHang || towerMode) { hangCollectT = 0; return; }
+  if (!autoHang) { hangCollectT = 0; return; }
+  if (towerMode){                                  // v142：塔内也产出「进塔那张图」的收藏
+    hangCollectT += dt;
+    if (hangCollectT < HANG_COLLECT_SEC) return;
+    hangCollectT = 0;
+    var got2 = collectedArr(towerSrcMap), miss2 = [];
+    for (var k2 = 0; k2 < COLLECT_TOTAL; k2++) if (got2.indexOf(k2) < 0) miss2.push(k2);
+    if (!miss2.length) return;
+    collectOne({ x: px, y: py, k: miss2[ri(0, miss2.length - 1)] }, towerSrcMap);
+    return;
+  }
   if (!collectItems.length) { hangCollectT = 0; return; }
   hangCollectT += dt;
   if (hangCollectT < HANG_COLLECT_SEC) return;
@@ -9110,6 +9301,7 @@ function resetTowerScene(){
   hangTarget = null; hangPatrol = null; hangPath = null; hangPathGoal = null;
   setHang(false, true);
 }
+var towerSrcMap = 0;      // v142：进塔时所在野外地图（塔内图鉴 / 收藏结算用）
 function enterTower(floor, fromInside){
   var want = Math.max(0, Math.min(TOWER_MAX, floor || 0));
   if (want > 0 && !fromInside){          // 从塔外/大厅真正开打才扣次数，塔内上楼不扣
@@ -9123,6 +9315,7 @@ function enterTower(floor, fromInside){
           (st.used >= TOWER_DAILY_MAX ? '（今日已用完，0:00 重置）' : '（剩余 ' + (TOWER_DAILY_MAX - st.used) + ' 次）'), 2800);
   }
   var keepHang = autoHang;        // 挂机中切层：自动继续挂
+  if (!towerMode) towerSrcMap = mapIndex;
   towerMode = true;
   towerFloor = Math.max(0, Math.min(TOWER_MAX, floor || 0));
   towerPortal = null;
@@ -9165,11 +9358,32 @@ function exitTower(){
   styleNameEl.textContent = PAL.label;
   updateHud();
 }
+var SUPER_DROP_P = 0.003;   // v145：每累计 50 层掉超神装概率
+var towerClimb = 0;         // v144：累计爬塔层数（每 50 层给 1 突破石）
 function towerNext(){
   if (towerFloor >= TOWER_MAX){ toast('已登顶第 ' + TOWER_MAX + ' 层！'); return; }
   var nf = towerFloor + 1;
+  towerClimb++;
+  if (towerClimb % 50 === 0){
+    player.brk = (player.brk || 0) + 1;
+    addFloat(px, py, '突破石 +1', '#ffd479', 20);
+    toast('🏅 通天塔累计爬 ' + towerClimb + ' 层：获得 突破石 ×1（共 ' + player.brk + ' 个）', 4200);
+    // v145：每累计 50 层 3% 掉超神装
+    if (Math.random() < SUPER_DROP_P){
+      var __sup = makeSuperItem();
+      if (bag.length < BAG_MAX){
+        bag.push(__sup);
+        addFloat(px, py, '超神装！', '#3ad35a', 22);
+        toast('🔥 超神装掉落：' + __sup.name + ' Lv.' + SUPER_LV + '（绿色 · 固定满属性）', 6000);
+        if (panelOpen) renderPanel();
+      } else {
+        dropGround(px, py, __sup);
+        toast('背包已满：' + __sup.name + ' 掉在地上（3 分钟）', 5000);
+      }
+    }
+  }
   enterTower(nf, true);
-  toast('进入第 ' + nf + ' 层', 1800);
+  toast('进入第 ' + nf + ' 层' + (towerClimb % 50 === 0 ? '　·　累计 ' + towerClimb + ' 层' : ''), 1800);
 }
 
 /* ================= 队友（40 / 80 级招募） ================= */
@@ -10124,6 +10338,7 @@ function forgeCostOf(it){ return Math.max(1000, (it.level || 1) * 1000); }
 function forgeMatterOf(it){ return it.rarity >= 6 ? FORGE_MATTER : 0; }
 function forgeChanceOf(it){ return FORGE_RATE[it.rarity] || 0; }
 function rerollItemStats(it){
+  if (it && it.super){ toast('超神装属性固定，无法洗练'); return; }
   var r = RARITY[it.rarity];
   var gmul = 0.55 + it.level * 0.022;
   var n = rollAffixCount(r);
@@ -10404,6 +10619,9 @@ function guideHtml(idx){
       '<tr><td>复活</td><td>人物站到墓碑上满 <em>3 秒</em> 复活，队友以 50% 血量起身；读条中被打断会清零重来</td></tr>' +
       '<tr><td>换图/回城</td><td>换地图、爬塔上下层、或回城站在安全屋且离得远，队友自动归队复活（30% 血量）；<b>同图走远不会自动复活</b></td></tr>' +
       '<tr><td>闪避</td><td>队友有 <em>50%</em> 概率闪避 BOSS 技能与怪物子弹（短距侧闪，1.4 秒冷却）</td></tr>' +
+      '<tr><td>等级突破</td><td>200 级后不再靠经验：人物面板「属性」页有<b>突破按钮</b>。201~205 每次 <b>10 突破石 + 2000 物质</b>，206~210 每次 <b>20 突破石 + 4000 物质</b>，上限 210 级；<b>突破后所有词条上限解除</b>（移动 50%、暴击 50%、其它 200% 等都不再封顶）</td></tr>' +
+      '<tr><td>超神装</td><td><b style="color:#3ad35a">熔火之心</b>：通天塔<b>每累计 50 层</b>（50/100/150…）有 <b>0.3%</b> 概率掉落，绿色品质、Lv.205、槽位随机、<b>属性固定不变</b>——力敏智各 200，移速 15%，攻速/施法/攻伤/魔伤/暴击/暴伤各 20%，吸血吸蓝各 10%，回血回蓝各 5%，攻击/魔法 500，物防/魔防 400，生命/魔法 3000。不可洗练、不会自动回收</td></tr>' +
+      '<tr><td>突破石</td><td>通天塔<b>累计每爬 50 层</b>给 1 个（不是当前层数，是从开始爬起的累计，例如 10 层进塔爬到 60 层刚好满 50 层 → 包裹 +1）</td></tr>' +
       '<tr><td>背包满</td><td>挂机时背包满 500 件 会自动回城（<b>仅野外地图</b>，通天塔内不触发、不会退塔）、走到商人身边自动回收并自动修理；<em>回收只给半价</em>、<em>自动修理按 2 倍收费</em>，处理完继续挂机</td></tr>' +
       '<tr><td>挂机</td><td>挂机模式下队友倒地 <em>30 秒</em>后自动被救起（50% 血量），无需站墓碑</td></tr>' +
       '<tr><td>队友装备</td><td>给队友穿的装备属性全部生效：攻击 / 魔法、生命上限、防御减伤（上限 60%）、增伤、暴击、吸血、回血回蓝</td></tr>' +
@@ -10421,7 +10639,8 @@ function guideHtml(idx){
       '<tr><td>品质·BOSS</td><td>紫 45% / 金 30% / 橙 18% / 红 6% / 粉 1%</td></tr>' +
       '<tr><td>品质·超级BOSS</td><td>金 30% / 橙 32% / 红 26% / 粉 12%</td></tr>' +
       '<tr><td>技能书</td><td>BOSS、超级 BOSS 均为 <em>1%</em>（幸运翻倍 2%），只掉还没学会的技能书</td></tr>' +
-      '<tr><td>神器</td><td>BOSS、超级 BOSS 均为 <em>0.5%</em>（幸运翻倍 1%）；<b>可重复掉落</b>（已拥有的还会再掉，重复的可以给队友或换着穿）</td></tr>' +
+      '<tr><td>属性加成</td><td>力量 / 敏捷 / 智力 除了直接加 <b>物攻 / 暴击 / 魔攻</b>，还会额外加强技能：<br>物理技能 每点力量 <b>+0.8</b>、每点敏捷 <b>+0.3</b>；魔法技能 每点智力 <b>+0.8</b>、每点敏捷 <b>+0.15</b>（这部分先加成，再乘技能倍率）</td></tr>' +
+      '<tr><td>神器</td><td><b>只有超级 BOSS</b> 掉 <em>0.5%</em>（幸运翻倍 1%），普通 BOSS 不掉；<b>可重复掉落</b>，重复的自动折算 <b>物质 +5</b></td></tr>' +
       '<tr><td>物质</td><td>只有 BOSS 掉：BOSS 必掉 1 个，超级 BOSS 必掉 2 个；<b>小怪不掉物质</b></td></tr>' +
       '<tr><td>药瓶</td><td>BOSS <em>10%</em>，超级 BOSS <em>20%</em>；每种药瓶只会获得一次</td></tr>' +
       '<tr><td>鞭尸戒指</td><td>击杀时 <em>1%</em> 额外多掉一件更好的装备</td></tr>' +
@@ -10453,7 +10672,7 @@ function guideHtml(idx){
       '<tr><td>洗练师 (85,69)</td><td>只重掷词条不动品质：条数在 1~该品质上限之间随机，可锁定词条保留。费用 等级×1000 金，每锁 1 条再 +等级×1000</td></tr>' +
       '<tr><td>游戏说明 (78,69)</td><td>就是你正在看的这块百科</td></tr>' +
       '<tr><td>通天塔传送门 (74,74)</td><td>南墙左侧的紫色拱门，<strong>点击门就传送</strong>到通天塔大厅（不用走到门口、不扣次数、不掉落），到了大厅找塔灵选层数</td></tr>' +
-      '<tr><td>传送阵 (中央)</td><td>选地图传送（只通野外地图）；安全屋内自动回血回蓝、怪物打不进来</td></tr>' +
+      '<tr><td>传送阵 (中央)</td><td><b>点一下</b>打开选图（不再靠近自动弹出），只通野外地图；安全屋内自动回血回蓝、怪物打不进来</td></tr>' +
       '</table>';
   }
   if (idx === 2){
@@ -10485,7 +10704,7 @@ function guideHtml(idx){
       '<tr><td>术士</td><td>恐惧：3.4 格范围眩晕 2 秒</td></tr>' +
       '<tr><td>猎人</td><td>冰霜陷阱：3.4 格范围定身 2.5 秒</td></tr>' +
       '</table>' +
-      '<h4>神器（只用超级 BOSS 掉，3%）</h4>' +
+      '<h4>神器（只用超级 BOSS 掉，0.5%）</h4>' +
       '<table>' +
       '<tr><td>麻痹 / 护身 / 复活</td><td>5% 麻痹 3 秒 / 先扣蓝 / 死亡复活 50% 血（CD60s）</td></tr>' +
       '<tr><td>天神下凡 / 法神降临</td><td>普攻或法术 20% 触发，攻击 +20% 6 秒，内置 CD30s</td></tr>' +
@@ -10944,17 +11163,17 @@ function npcTick(){
 }
 
 /* ---------- 一键售卖（背包内所有装备，技能书不卖） ---------- */
-var SELL_RATE = [1, 2, 4, 8, 16, 30, 60, 120];
+var SELL_RATE = [1, 2, 4, 8, 16, 30, 60, 120, 400];
 function sellPrice(it){
   var lv = it.level || 1;
   var mul = SELL_RATE[it.rarity] || 1;
-  return lv * 10 * mul;
+  return Math.round(lv * 10 * mul * 0.5);   // v144：回收金币整体 -50%
 }
 // 一键售卖品质勾选：打勾的才卖（不朽 / 逆天默认不勾，防误卖）
-var sellFilter = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 0, 7: 0 };
+var sellFilter = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 0, 7: 0, 8: 0 };  // 超神装永不自动卖
 function sellFilterOn(r){ return sellFilter[r] !== 0; }
 function sellQty(){
-  var cnt = [0, 0, 0, 0, 0, 0, 0, 0];
+  var cnt = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   for (var i = 0; i < bag.length; i++){
     var it = bag[i];
     if (it.book || it.slot === 'artifact') continue;
@@ -11179,10 +11398,11 @@ function bestiaryMissing(bi){
   return arr;
 }
 /* 掉落的图鉴从当前地图未收录里随机 */
-function bestiaryDrop(m, n){
+function bestiaryDrop(m, n, bi){
+  var mapB = (typeof bi === 'number') ? bi : mapIndex;
   var mapsBefore = bestiaryDoneMaps();
   for (var c = 0; c < n; c++){
-    var miss = bestiaryMissing();
+    var miss = bestiaryMissing(mapB);
     if (!miss.length) return;
     var e = miss[ri(0, miss.length - 1)];
     bestiary[e.key] = 1;
@@ -11221,11 +11441,12 @@ function bestiaryBonus(){
   var phys = physDmgClass();
   return { maps: maps, total: v, atk: phys ? v : 0, mag: phys ? 0 : v };
 }
-function bestiaryKillShot(m){
-  if (bestiaryMissing(mapIndex).length === 0) return;
+function bestiaryKillShot(m, bi){
+  var mapB = (typeof bi === 'number') ? bi : mapIndex;
+  if (bestiaryMissing(mapB).length === 0) return;
   var p = m.boss ? (m.isSuper ? BEST_SUPER : BEST_BOSS)
                  : ((m.tier || 0) >= 2 ? BEST_ELITE : BEST_DROP);
-  if (Math.random() < p) bestiaryDrop(m, 1);
+  if (Math.random() < p) bestiaryDrop(m, 1, mapB);
 }
 /* ---------- 面板 ---------- */
 function ensureBestiaryDom(){
@@ -11532,7 +11753,8 @@ function snapshot(auto){
               hp: player.hp, mp: player.mp, gold: player.gold,
               matter: player.matter || 0,
               maxHp: player.maxHp, maxMp: player.maxMp,
-              baseHp: player.baseHp, baseMp: player.baseMp },
+              baseHp: player.baseHp, baseMp: player.baseMp,
+              attrSeed: player.attrSeed || null, brk: player.brk || 0 },
     bag: bag, equipped: equipped, stash: stash, potSlots: potSlots, potLib: potLib, talents: talents,
     skills: Object.keys(allSkills).map(function(k){ return allSkills[k]; }),
     bar: mySkills.map(function(x){ return x.id; }), ult: myUlt ? myUlt.id : '',
@@ -11543,6 +11765,7 @@ function snapshot(auto){
     totalKills: totalKills,
     teamAsked: teamAsked.slice(),
     towerBest: towerBest,
+    towerClimb: towerClimb,
     towerDaily: { key: towerDailyRefresh().key, used: towerDailyRefresh().used },
     collected: collected,
     bestiary: bestiary,
@@ -11594,6 +11817,10 @@ function loadSlot(i){
   player.expNeed = d.player.expNeed || 24;
   player.gold = d.player.gold || 0;
   player.matter = d.player.matter || 0;
+  player.brk = d.player.brk || 0;
+  player.attrSeed = (d.player.attrSeed && typeof d.player.attrSeed.str === 'number')
+    ? { str: d.player.attrSeed.str, agi: d.player.attrSeed.agi, int: d.player.attrSeed.int }
+    : rollAttrSeed();
   bag = (d.bag || []).filter(function(x){ return x && !x.book; }).concat(
         (d.bag || []).filter(function(x){ return x && x.book; }));
   var eq = { weapon: null, armor: null, helmet: null, hat: null, necklace: null,
@@ -11656,6 +11883,7 @@ function loadSlot(i){
   killCount = d.killCount || {};
   mapIndex = Math.max(0, Math.min(BIOMES.length - 1, d.mapIndex || 0));
   towerBest = d.towerBest || 0;
+  towerClimb = d.towerClimb || 0;
   towerDaily = (d.towerDaily && typeof d.towerDaily.used === 'number')
     ? { key: d.towerDaily.key || '', used: d.towerDaily.used } : { key: '', used: 0 };
   towerDailyRefresh();
@@ -12537,6 +12765,13 @@ function skillDetailHtml(sk, lv){
     h += '<div class="row"><span class="tm">冷却</span><span>' + sk.cd + ' 秒</span></div>';
     if (sk.cast) h += '<div class="row"><span class="tm">吟唱</span><span>' + sk.cast + ' 秒</span></div>';
     if (sk.mul){ h += '<div class="row"><span class="tm">伤害倍率</span><span class="th">×' + skMul(sk) + '</span></div>'; }
+    if (sk.mul){
+      var __m = clsIsMagic(classKey);
+      h += '<div class="row"><span class="tm">属性加成</span><span class="ts" style="color:#8fc6ff">' +
+           (__m ? ('智力 ×' + SK_ATTR.magInt + '　敏捷 ×' + SK_ATTR.magAgi)
+               : ('力量 ×' + SK_ATTR.physStr + '　敏捷 ×' + SK_ATTR.physAgi)) +
+           '（基础值，再乘倍率）</span></div>';
+    }
   if (artNoCd(sk)) h += '<div class="row"><span class="tm" style="color:#ffd23f">戒指加成</span><span class="th" style="color:#ffd23f">无冷却 · 伤害减半</span></div>';
     if (sk.radius) h += '<div class="row"><span class="tm">作用半径</span><span>' + sk.radius + ' 格</span></div>';
     if (sk.len) h += '<div class="row"><span class="tm">穿透长度</span><span>' + sk.len + ' 格</span></div>';
@@ -12602,7 +12837,11 @@ function startGame(clsKey){
   player.baseHp = c.hp; player.maxHp = c.hp; player.hp = c.hp;
   player.baseMp = c.mp; player.maxMp = c.mp; player.mp = c.mp;
   player.level = 1; player.exp = 0; player.expNeed = 24; player.gold = 0;
+  player.attrSeed = rollAttrSeed();          // v142：初始 20 点随机分配
+  var __AS = attrTotals();
   player.matter = 0;
+  player.brk = 0;
+  towerClimb = 0;
 
   // 起手装备
   bag = []; equipped = { weapon: null, armor: null, helmet: null, hat: null,
@@ -12640,7 +12879,7 @@ function startGame(clsKey){
   classScreen.classList.add('hide');
   audUnlock(); audApply(); musicPlay(0, false);
   started = true;
-  toast(c.name + ' 加入战场');
+  toast(c.name + ' 加入战场　·　初始属性 力' + __AS.str + ' 敏' + __AS.agi + ' 智' + __AS.int, 3200);
   if (document.body.classList.contains('touch')){
     setTimeout(function(){ toast('任意位置按住滑动即走位 · 点怪锁定 · 点地移动', 2800); }, 1500);
   }
@@ -12758,8 +12997,7 @@ function update(dt){
   } else {
     if (towerOpen) closeTower();
     var pdist = Math.hypot(px - PORTAL.x, py - PORTAL.y);
-    if (!portalOpen && portalCool <= 0 && pdist < 1.25 && !moving && !autoHang) openPortal();
-    else if (portalOpen && pdist > 2.4) closePortal();
+    if (portalOpen && pdist > 6) closePortal();   // v142：只在点击时打开
   }
 
   if (storeCool > 0) storeCool -= dt;
