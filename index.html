@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v149</title>
+<title>像素战斗 v152</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -4047,7 +4047,7 @@ var CLASSES = {
     hp: 180, hpG: 17, mp: 40, mpG: 3,
     atk: 22, atkG: 4.6, mag: 6, magG: 1.2,
     chr: { shirt: '#b04a34', shirtLo: '#8a3423' },
-    startSkills: ['sha', 'lie', 'ban'],
+    startSkills: ['sha', 'lie', 'ban', 'chong'],
     tip: 'WASD 移动　·　点击怪物攻击　·　1/2/3 技能　·　右键技能可自动释放　·　技能书只由 BOSS 掉落　·　E 装备栏'
   },
   mage: {
@@ -4055,7 +4055,7 @@ var CLASSES = {
     hp: 110, hpG: 8, mp: 110, mpG: 8,
     atk: 10, atkG: 2.0, mag: 18, magG: 5.5,
     chr: { shirt: '#5a4fbf', shirtLo: '#433a9b' },
-    startSkills: ['huo', 'lei', 'bing'],
+    startSkills: ['huo', 'lei', 'bing', 'blink'],
     tip: 'WASD 移动　·　点击怪物锁定　·　1 火球 2 雷电 3 冰咆哮　·　右键技能可自动释放　·　技能书只由 BOSS 掉落　·　E 装备栏'
   },
   taoist: {
@@ -4121,10 +4121,12 @@ var SKILL_LIB = {
   kai:  { id:'kai',  name:'开天斩',   icon:'🗡', mp:16, cd:12, kind:'line',  mul:2.4, len:6, width:1.8, color:'#ff9a5a' },
   fen:  { id:'fen',  name:'分裂斩',   icon:'✧', mp:14, cd:9,  kind:'aoe',   mul:2.0, radius:2.4, color:'#ffd0a0' },
   xuan: { id:'xuan', name:'旋风斩',   icon:'🌀', mp:10, cd:6,  kind:'aoe',   mul:1.7, radius:2.6, color:'#ffe27a' },
+  chong:{ id:'chong',name:'野蛮冲撞', icon:'🐃', mp:16, cd:12, kind:'charge',mul:2.6, range:15, radius:1.9, color:'#ff9a5a' },
   /* 法师 */
   huo:  { id:'huo',  name:'火球术',   icon:'🔥', mp:6,  cd:0.8, kind:'bolt',  mul:1.0, cast:0.35, color:'#ff8a3a' },
   lei:  { id:'lei',  name:'雷电术',   icon:'⚡', mp:14, cd:3,  kind:'strike', mul:2.0, cast:0.3,  color:'#cfd8ff' },
   bing: { id:'bing', name:'冰咆哮',   icon:'❄', mp:20, cd:8,  kind:'aoe',   mul:1.5, radius:2.8, cast:0.4, color:'#8fd8ff' },
+  blink:{ id:'blink',name:'闪现',     icon:'✦', mp:12, cd:9,  kind:'blink', dist:6, color:'#8fd8ff' },
   liu:  { id:'liu',  name:'流星火雨', icon:'☄', mp:26, cd:14, kind:'aoe',   mul:2.4, radius:3.4, cast:0.5, color:'#ff7a3a' },
   han:  { id:'han',  name:'寒冰掌',   icon:'❄', mp:12, cd:7,  kind:'strike', mul:2.2, cast:0.3, color:'#9fe0ff' },
   shuang:{ id:'shuang', name:'冰霜雪雨', icon:'🌨', mp:22, cd:10, kind:'aoe', mul:2.0, radius:3.0, cast:0.4, color:'#bfeaff' },
@@ -6363,6 +6365,14 @@ function useSkill(idx, quiet){
     if (foeBlocked(mt)){ if (!quiet) toast('安全屋内无法攻击墙外的怪物'); return; }
     targetMob = mt;
   }
+  if (sk.kind === 'charge'){                       // v152：野蛮冲撞，15 格内锁定目标
+    var cg = targetMob;
+    if (!cg || cg.dead) cg = nearestMob(sk.range || 15);
+    if (!cg || cg.dead){ if (!quiet) toast('附近没有冲撞目标'); return; }
+    if (Math.hypot(cg.x - px, cg.y - py) > (sk.range || 15)){ if (!quiet) toast('目标超出 15 格'); return; }
+    if (foeBlocked(cg)){ if (!quiet) toast('安全屋内无法攻击墙外的怪物'); return; }
+    targetMob = cg;
+  }
   if (sk.kind === 'summon' && livePetCount() >= PET_MAX){
     if (!quiet) toast('召唤兽已达上限 ' + PET_MAX + ' 只');
     return;
@@ -6391,8 +6401,8 @@ function totalMobHp(){
 }
 /* ===== 技能专属特效（v96）：每个职业技能都有独立视觉 ===== */
 var SK_VFX = {
-  sha:'blade', lie:'fire', ban:'wind', zhu:'gold', kai:'fire', fen:'blade', xuan:'wind',
-  huo:'fire', lei:'thunder', bing:'ice', liu:'fire', han:'ice', shuang:'ice',
+  sha:'blade', lie:'fire', ban:'wind', zhu:'gold', kai:'fire', fen:'blade', xuan:'wind', chong:'fire',
+  huo:'fire', lei:'thunder', bing:'ice', liu:'fire', han:'ice', shuang:'ice', blink:'wind',
   yu:'heal', fu:'tal', ju:'wind', si:'void', shix:'blood',
   zhao:'summon', gu:'summon', yue:'summon', bai:'summon',
   bp:'blade', rip:'blood', sap:'wind', sprint:'wind', fan:'blade', stab:'gold', toxin:'poison', shadow:'void', blood:'blood',
@@ -6526,6 +6536,73 @@ function execSkillEffect(sk){
       hitLine++;
     }
     if (!hitLine) toast('直线上没有目标');
+    return;
+  }
+  if (sk.kind === 'charge'){
+    var ctm = targetMob;
+    if (!ctm || ctm.dead) return;
+    var angC = Math.atan2(ctm.y - py, ctm.x - px);
+    var uxC = Math.cos(angC), uyC = Math.sin(angC);
+    var gap = Math.hypot(ctm.x - px, ctm.y - py);
+    var sx0 = px, sy0 = py, lxC = px, lyC = py;
+    var dMax = Math.max(0.6, Math.min(sk.range || 15, gap) - 1.2);
+    for (var dC = dMax; dC > 0.3; dC -= 0.4){
+      var txC = px + uxC * dC, tyC = py + uyC * dC;
+      if (walkableCell(Math.round(txC), Math.round(tyC))){ lxC = txC; lyC = tyC; break; }
+    }
+    // 冲击轨迹
+    for (var cp = 0; cp < 8; cp++){
+      var tt = cp / 7;
+      addSkillPart(sx0 + (lxC - sx0) * tt, sy0 + (lyC - sy0) * tt,
+                   cp % 2 ? '#ffd0a0' : '#ff8a3a', 'fire', 0, 20 + Math.random() * 30, 2.0, 0.42);
+    }
+    px = lxC; py = lyC;
+    moveTarget = null;
+    swingT = 0.26;
+    addFx('boom', px, py, 0.5, sk.color);
+    var hitC = 0, radC = sk.radius || 1.9;
+    for (var ci = 0; ci < mobs.length; ci++){
+      var cm = mobs[ci];
+      if (cm.dead || foeBlocked(cm)) continue;
+      if (Math.hypot(cm.x - px, cm.y - py) > radC + 0.6) continue;
+      var dmC = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
+      dmC = hitFor(cm, dmC);
+      cm.hp -= dmC; cm.hit = 0.2; cm.stunT = Math.max(cm.stunT || 0, 0.5);
+      stealOn('phys', dmC);
+      addFloat(cm.x, cm.y, dmC, sk.color, 19);
+      if (cm.hp <= 0) killMob(cm);
+      hitC++;
+    }
+    if (!hitC) toast('冲撞落空（目标移动了）');
+    updateHud && updateHud();
+    return;
+  }
+  if (sk.kind === 'blink'){
+    var bdx = 0, bdy = 1;
+    if (facing === 'right'){ bdx = 1; bdy = 0; }
+    else if (facing === 'left'){ bdx = -1; bdy = 0; }
+    else if (facing === 'up'){ bdx = 0; bdy = -1; }
+    var bt = targetMob;
+    if (bt && !bt.dead){
+      var aB = Math.atan2(bt.y - py, bt.x - px);
+      bdx = Math.cos(aB); bdy = Math.sin(aB);
+    }
+    var maxD = sk.dist || 6;
+    var nxB = px, nyB = py;
+    for (var dB = maxD; dB >= 1; dB -= 0.5){
+      var tbx = px + bdx * dB, tby = py + bdy * dB;
+      if (walkableCell(Math.round(tbx), Math.round(tby))){ nxB = tbx; nyB = tby; break; }
+    }
+    if (Math.hypot(nxB - px, nyB - py) < 0.4){ toast('前方被挡住，无法闪现'); return; }
+    var ox = px, oy = py;
+    for (var bp2 = 0; bp2 < 10; bp2++){
+      var tb2 = bp2 / 9;
+      addSkillPart(ox + (nxB - ox) * tb2, oy + (nyB - oy) * tb2,
+                   bp2 % 2 ? '#cdf3ff' : '#8fd8ff', 'ice', 10, 6, 2.2, 0.5);
+    }
+    px = nxB; py = nyB;
+    moveTarget = null;
+    addFx('wind', px, py, 0.45, sk.color);
     return;
   }
   if (sk.kind === 'bolt'){
@@ -6799,6 +6876,17 @@ function autoCondition(sk){
   }
   if (sk.kind === 'stun') { var st = targetMob; if (!st || st.dead) st = nearestMob(8);
     return !!(st && Math.hypot(st.x - px, st.y - py) <= 8); }
+  if (sk.kind === 'charge'){
+    var cm2 = targetMob;
+    if (!cm2 || cm2.dead) cm2 = nearestMob(sk.range || 15);
+    return !!(cm2 && !cm2.dead && Math.hypot(cm2.x - px, cm2.y - py) <= (sk.range || 15));
+  }
+  if (sk.kind === 'blink'){
+    // 只在血量偏低且身边有怪时用来拉开距离
+    if (player.hp > player.maxHp * 0.45) return false;
+    var near = nearestMob(4.5);
+    return !!near;
+  }
   var reach = (sk.kind === 'melee') ? sk.range + 0.8 : 8;
   var t = targetMob;
   if (!t || t.dead) t = nearestMob(reach);
@@ -6809,7 +6897,9 @@ function updateAutoSkills(){
   if (!started || casting) return;
   for (var i = 0; i < mySkills.length; i++){
     var sk = SKILL_LIB[mySkills[i].id];
-    if (!sk || !autoSkill[sk.id]) continue;
+    if (!sk) continue;
+    // v150：挂机开启时，技能栏所有技能都自动施法（不必逐个点亮自动标记）
+    if (!autoSkill[sk.id] && !autoHang) continue;
     if ((cdState[sk.id] || 0) > 0) continue;
     if (player.mp < skillMpCost(sk)) continue;
     if (!autoCondition(sk)) continue;
@@ -8184,7 +8274,7 @@ function updateSkillBar(){
       else el.classList.remove('dis');
     }
     el.classList.toggle('no', player.mp < skillMpCost(sk));
-    el.classList.toggle('auto', !!autoSkill[sk.id]);
+    el.classList.toggle('auto', !!autoSkill[sk.id] || !!autoHang);
   }
   // 大招格
   var uel = skillBar.children[MAX_ACTIVE];
@@ -8244,6 +8334,7 @@ document.getElementById('bagBtn').addEventListener('click', function(){ if (star
 document.getElementById('closePanel').addEventListener('click', togglePanel);
 var panelTab = 'char';
 function setPanelTab(t){
+  hideItemTip();               // v151：切页签也先收掉详情卡
   panelTab = t;
   document.getElementById('panelBody').className = 'tab-' + t;
   if (t === 'col') renderCollectTab();
@@ -8265,6 +8356,7 @@ function togglePanel(){
   panelOpen = !panelOpen;
   panel.classList.toggle('on', panelOpen);
   if (panelOpen){ renderPanel(); updateColTabNum(); }
+  else hideItemTip();          // v151：关面板时收掉悬停的装备详情卡
 }
 function statLine(k){
   var meta = STAT_META[k], v = stats[k];
@@ -10629,6 +10721,8 @@ function guideHtml(idx){
       '<tr><td>复活</td><td>人物站到墓碑上满 <em>3 秒</em> 复活，队友以 50% 血量起身；读条中被打断会清零重来</td></tr>' +
       '<tr><td>换图/回城</td><td>换地图、爬塔上下层、或回城站在安全屋且离得远，队友自动归队复活（30% 血量）；<b>同图走远不会自动复活</b></td></tr>' +
       '<tr><td>闪避</td><td>队友有 <em>50%</em> 概率闪避 BOSS 技能与怪物子弹（短距侧闪，1.4 秒冷却）</td></tr>' +
+      '<tr><td>挂机自动施法</td><td>按 H 开启挂机后，<b>技能栏上的全部技能都会自动释放</b>（各自满蓝、冷却好、有目标时才放），不用再逐个点亮自动标记；关闭挂机后恢复为手动 / 单独自动</td></tr>' +
+      '<tr><td>野蛮冲撞 / 闪现</td><td>战士新增基础技能 <b>野蛮冲撞</b>（🐃）：锁定 15 格内目标，瞬间撞到它面前并造成 2.6 倍物理伤害，落点半径 1.9 格内一同击伤并定身 0.5 秒；法师新增基础技能 <b>闪现</b>（✦）：朝面向方向（有目标时朝目标）闪现 6 格，被墙挡会自动缩短距离</td></tr>' +
       '<tr><td>等级突破</td><td>200 级后不再靠经验：人物面板「属性」页有<b>突破按钮</b>。201~205 每次 <b>10 突破石 + 2000 物质</b>，206~210 每次 <b>20 突破石 + 4000 物质</b>，上限 210 级；<b>突破后所有词条上限解除</b>（移动 50%、暴击 50%、其它 200% 等都不再封顶）</td></tr>' +
       '<tr><td>超神装</td><td><b style="color:#3ad35a">熔火之心</b>：通天塔<b>每累计 50 层</b>（50/100/150…）有 <b>0.3%</b> 概率掉落，绿色品质、Lv.205、槽位随机、<b>属性固定不变</b>——力敏智各 200，移速 15%，攻速/施法/攻伤/魔伤/暴击/暴伤各 20%，吸血吸蓝各 10%，回血回蓝各 5%，攻击/魔法 500，物防/魔防 400，生命/魔法 3000。不可洗练、不会自动回收</td></tr>' +
       '<tr><td>突破石</td><td>通天塔<b>累计每爬 50 层</b>给 1 个（不是当前层数，是从开始爬起的累计，例如 10 层进塔爬到 60 层刚好满 50 层 → 包裹 +1）</td></tr>' +
@@ -11870,6 +11964,13 @@ function loadSlot(i){
     if (mySkills.length >= MAX_ACTIVE) break;
     if (allSkills[__barIds[__bi2]]) mySkills.push(allSkills[__barIds[__bi2]]);
   }
+  // v152：补齐职业基础技能（新加的野蛮冲撞 / 闪现对老档同样生效）
+  (CLS().startSkills || []).forEach(function(sid){
+    if (!SKILL_LIB[sid]) return;
+    if (!allSkills[sid]) allSkills[sid] = { id: sid, lv: 1, exp: 0 };
+    for (var mj = 0; mj < mySkills.length; mj++) if (mySkills[mj].id === sid) return;
+    if (mySkills.length < MAX_ACTIVE) mySkills.push(allSkills[sid]);
+  });
   myUlt = { id: (d.ult && SKILL_LIB[d.ult]) ? d.ult : (ULT_MAP[classKey] || 'ultwar'), lv: 1, exp: 0 };
   ultT = 0;
   party = [];
@@ -12346,7 +12447,7 @@ function setHang(on, quiet){
     hangBtn.textContent = autoHang ? '挂机中 · H' : '挂机 · H';
   }
   if (!autoHang){ moveTarget = null; targetMob = null; hangTarget = null; hangPath = null; hangPathGoal = null; }
-  if (!quiet) toast(autoHang ? '自动挂机：开启' : '自动挂机：关闭');
+  if (!quiet) toast(autoHang ? '自动挂机：开启（全部技能自动施法）' : '自动挂机：关闭（技能恢复为手动 / 单独自动）', 2400);
 }
 function toggleHang(){ setHang(!autoHang); }
 hangBtn.addEventListener('click', function(){ if (started) toggleHang(); });
@@ -12759,12 +12860,20 @@ function moveTip(ev){
   tipEl.style.left = Math.max(6, x) + 'px';
   tipEl.style.top = Math.max(6, y) + 'px';
 }
-function hideItemTip(){ tipEl.style.display = 'none'; }
+function hideItemTip(){ if (tipEl) tipEl.style.display = 'none'; }
+/* v151：详情卡兜底——面板关闭、点窗口空白、切页签后不再残留 */
+document.addEventListener('pointerdown', function(e){
+  if (!tipEl || tipEl.style.display === 'none') return;
+  var tgt = e.target;
+  if (tipEl.contains(tgt)) return;
+  if (tgt && tgt.closest && tgt.closest('[data-tip]')) return;   // 点的是另一个装备格
+  hideItemTip();
+}, true);
 var skTipEl = document.getElementById('skTip');
 var SKILL_KIND_CN = { line:'直线穿透', aoe:'范围群攻', melee:'近战单体', bolt:'单体远程',
   strike:'单体高伤', drain:'单体吸血', stun:'范围控制定身', chain:'弹射', wrath:'持续群攻',
   aura:'光环', seal:'圣印', heal:'治疗', summon:'召唤', cone:'扇形群攻', buff:'自身增益',
-  mark:'易伤印记', dot:'持续伤害' };
+  mark:'易伤印记', dot:'持续伤害', charge:'冲锋突进', blink:'位移闪现' };
 function skillDetailHtml(sk, lv){
   if (!sk) return '';
   var kind = SKILL_KIND_CN[sk.kind] || '单体';
