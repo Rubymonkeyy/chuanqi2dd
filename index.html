@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v154</title>
+<title>像素战斗 v159</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -2881,7 +2881,7 @@ var STAT_META = {
   mdef:        { label: '魔防',     cap: 9999, base: [3, 9],  flat: 1 }
 };
 var STAT_KEYS = ['str', 'agi', 'int', 'atk', 'mag', 'pdef', 'mdef', 'hp', 'mp',
-                 'moveSpeed', 'atkSpeed', 'castSpeed', 'atkDamage', 'magicDamage',
+                 'moveSpeed', 'atkSpeed', 'atkDamage', 'magicDamage',
                  'crit', 'critDmg', 'lifeSteal', 'manaSteal', 'hpRegen', 'mpRegen'];
 // v124：单件装备百分比词条上限（12 件合计约 200%），并按装备等级分段放宽
 function affixCapPct(level){
@@ -4431,6 +4431,8 @@ var PLAYER_DMG_MUL = 0.72;
 // 套装伤害加成（百分比）
 function setDmgMul(){ return 1 + (stats.setDmg || 0) / 100; }
 function clsIsMagic(k){ return k === 'mage' || k === 'taoist' || k === 'warlock'; }
+/* v157：法系职业所有技能伤害 +50% */
+function skillDmgClassMul(){ return clsIsMagic(classKey) ? 1.5 : 1; }
 var COSTUME_BONUS = 10;   // 衣橱外观加成：物理职业 +10 攻击，法系 +10 魔法攻击
 function costumeBonusAtk(){
   return (costumeOn && costumeId > 0) ? COSTUME_BONUS : 0;
@@ -5428,7 +5430,7 @@ function updateBossZones(dt){
       for (var pj = pets.length - 1; pj >= 0; pj--){
         var pt = pets[pj];
         if (!bossZoneHit(z, pt.x, pt.y)) continue;
-        pt.hp -= Math.round((z.m.dmg || 10) * z.sk.mul * petZoneMul(pt));
+        pt.hp -= Math.max(1, Math.round((z.m.dmg || 10) * z.sk.mul * petZoneMul(pt) - (pt.inMdef || 0)));
         if (pt.hp <= 0) removePet(pt);
       }
       for (var qj = 0; qj < party.length; qj++){
@@ -5602,7 +5604,7 @@ function mobMeleeDamage(m, tgt, tIsPlayer){
     if (player.hp <= 0) onPlayerDeath();
   } else if (tgt && tgt.pet){
     if (pets.indexOf(tgt.pet) < 0) return 0;
-    var petDmg = Math.round(dmg * petMeleeMul(tgt.pet));
+    var petDmg = Math.max(1, Math.round(dmg * petMeleeMul(tgt.pet) - (tgt.pet.inDef || 0)));
     tgt.pet.hp -= petDmg;
     addFloat(tgt.pet.x, tgt.pet.y, '-' + petDmg, '#ff7a6a', 13);
     if (tgt.pet.hp <= 0) removePet(tgt.pet);
@@ -5826,11 +5828,12 @@ function ensureHunterPet(dt){
     hunterPetCd -= dt;
     if (hunterPetCd > 0) return;
   }
-  var d0 = PET_DEF.hawk, mx0 = d0.hpBase + player.level * d0.hpLv;
+  var mx0 = hawkInheritHp();
   var __hs = petSafeSpot(1.6);
   pets.push({ type: 'hawk', fixed: true, x: __hs.x, y: __hs.y, cd: 0,
               phase: Math.random() * 6, life: 1e9, tauntCd: 1.5,
-              maxHp: mx0, hp: mx0 });
+              maxHp: mx0, hp: mx0,
+              inAtk: hawkInheritAtk(), inDef: hawkInheritDef(), inMdef: hawkInheritMdef() });
   addFx('summon', px + 1.1, py + 0.9, 0.6, '#ffd479');
 }
 function onPlayerDeath(){
@@ -5933,6 +5936,23 @@ function petDef(t){ return PET_DEF[t] || PET_DEF.skeleton; }
 // 神兽 / 白虎 体格厚实：承受伤害只有 50%（其它召唤物维持原倍率）
 function isTankyPet(p){ return !!p && (p.type === 'tiger' || p.type === 'beast'); }
 function isHawkPet(p){ return !!p && p.type === 'hawk'; }
+/* v156/v158：所有召唤兽继承主人 20% 的血量 / 攻击 / 物防 / 魔防 */
+function petInheritHp(p){ var d0 = PET_DEF[p.type] || PET_DEF.skeleton; return Math.round(d0.hpBase + player.level * d0.hpLv + (player.maxHp || 0) * 0.2); }
+function petInheritAtk(){ return Math.round((stats.atk || 0) * 0.2); }
+function petInheritDef(){ return Math.round((stats.pdef || 0) * 0.2); }
+function petInheritMdef(){ return Math.round((stats.mdef || 0) * 0.2); }
+function refreshPetInherit(p){
+  if (!p) return;
+  var hmax = petInheritHp(p);
+  if (p.maxHp !== hmax){ var r = p.maxHp > 0 ? p.hp / p.maxHp : 1; p.maxHp = hmax; p.hp = Math.max(1, Math.round(hmax * r)); }
+  p.inAtk = petInheritAtk(); p.inDef = petInheritDef(); p.inMdef = petInheritMdef();
+}
+/* 兼容 v156 猎鹰旧引用 */
+function hawkInheritHp(){ return petInheritHp({ type: 'hawk' }); }
+function hawkInheritAtk(){ return petInheritAtk(); }
+function hawkInheritDef(){ return petInheritDef(); }
+function hawkInheritMdef(){ return petInheritMdef(); }
+function refreshHawkInherit(p){ refreshPetInherit(p); }
 function petMeleeMul(p){ return isTankyPet(p) ? 0.5 : (isHawkPet(p) ? 0.75 : 1); }
 function petZoneMul(p){ return isTankyPet(p) ? 0.5 : (isHawkPet(p) ? 0.75 : 1); }
 // 只统计玩家自己召唤的（天生宝宝不占名额）
@@ -5975,11 +5995,12 @@ function summonPet(type){
     toast('召唤兽已达上限 ' + PET_MAX + ' 只');
     return false;
   }
-  var d0 = petDef(type), mx0 = d0.hpBase + player.level * d0.hpLv;
+  var d0 = petDef(type), mx0 = Math.round(d0.hpBase + player.level * d0.hpLv + (player.maxHp || 0) * 0.2);
   var __ss = petSafeSpot(1.1);
   pets.push({ type: type, fixed: false, x: __ss.x, y: __ss.y,
               cd: 0, phase: Math.random() * 6, life: PET_LIFE,
-              maxHp: mx0, hp: mx0 });
+              maxHp: mx0, hp: mx0,
+              inAtk: petInheritAtk(), inDef: petInheritDef(), inMdef: petInheritMdef() });
   return true;
 }
 function updatePets(dt){
@@ -6020,6 +6041,7 @@ function updatePets(dt){
       if (walkableCell(Math.round(nx3), Math.round(ny3))){ p.x = nx3; p.y = ny3; }
     }
 
+    refreshPetInherit(p);
     var pd = petDef(p.type);
     var isRanged = pd.ranged;
     var searchR = isRanged ? 9 : 8;
@@ -6084,12 +6106,12 @@ function updatePets(dt){
         if (isRanged){
           // 骷髅 / 月灵：远程，单发伤害低
           p.cd = pd.cd;
-          var dl = Math.max(1, Math.round(baseMagic() * pd.dmg * petDmgMul() * rnd(0.9, 1.1)));
+          var dl = Math.max(1, Math.round(baseMagic() * pd.dmg * petDmgMul() * rnd(0.9, 1.1)) + (p.inAtk || 0));
           petShots.push({ x: p.x, y: p.y, mob: tgt, t: 0, dur: 0.3, dmg: dl, color: pd.col });
         } else {
           // 神兽 / 白虎：近战，单发伤害高
           p.cd = pd.cd;
-          var dh = Math.max(1, Math.round(baseMagic() * pd.dmg * petDmgMul() * rnd(0.92, 1.08)));
+          var dh = Math.max(1, Math.round(baseMagic() * pd.dmg * petDmgMul() * rnd(0.92, 1.08)) + (p.inAtk || 0));
           dh = hitFor(tgt, dh);
           tgt.hp -= dh; tgt.hit = 0.16;
           addFloat(tgt.x, tgt.y, dh, pd.col, 16);
@@ -6157,7 +6179,7 @@ function updateMobShots(dt){
       continue;
     }
     if (hitPet){
-      var pd3 = Math.round(sh.dmg * petMeleeMul(hitPet));
+      var pd3 = Math.max(1, Math.round(sh.dmg * petMeleeMul(hitPet) - (hitPet.inDef || 0)));
       hitPet.hp -= pd3;
       addFloat(hitPet.x, hitPet.y, '-' + pd3, '#ff7a6a', 13);
       addFx('boom', hitPet.x, hitPet.y, 0.2, sh.col);
@@ -6507,7 +6529,7 @@ function executeSkill(sk){
       var pm = mobs[pi2];
       if (pm.dead || foeBlocked(pm)) continue;
       if (Math.hypot(pm.x - px, pm.y - py) > 2.8) continue;
-      var pd = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * attrDmgMul('phys') * rnd(0.9, 1.12) + skAttr('phys')));
+      var pd = Math.max(1, Math.round((atkPower() * (1 + stats.atkDamage / 100) * attrDmgMul('phys') * rnd(0.9, 1.12) + skAttr('phys')) * skillDmgClassMul()));
       pd = hitFor(pm, pd);
       pm.hp -= pd; pm.hit = 0.16;
       stealOn('phys', pd);
@@ -6538,7 +6560,7 @@ function execSkillEffect(sk){
     if (!t || t.dead) return;
     swingT = 0.24;
     addFx(sk.id === 'lie' ? 'fire' : 'slash', t.x, t.y, 0.35, sk.color);
-    var dmg = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
+    var dmg = Math.max(1, Math.round((atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')) * skillDmgClassMul()));
     dmg = hitFor(t, dmg);
     t.hp -= dmg; t.hit = 0.18;
     stealOn('phys', dmg);
@@ -6570,7 +6592,7 @@ function execSkillEffect(sk){
       if (along < 0.4 || along > len0 + 0.8) continue;
       if (Math.abs(-dx0 * uy0 + dy0 * ux0) > halfW + 0.5) continue;
       if (foeBlocked(lm)) continue;
-      var d0 = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
+      var d0 = Math.max(1, Math.round((atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')) * skillDmgClassMul()));
       d0 = hitFor(lm, d0);
       lm.hp -= d0; lm.hit = 0.18;
       stealOn('phys', d0);
@@ -6608,7 +6630,7 @@ function execSkillEffect(sk){
       var cm = mobs[ci];
       if (cm.dead || foeBlocked(cm)) continue;
       if (Math.hypot(cm.x - px, cm.y - py) > radC + 0.6) continue;
-      var dmC = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
+      var dmC = Math.max(1, Math.round((atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')) * skillDmgClassMul()));
       dmC = hitFor(cm, dmC);
       cm.hp -= dmC; cm.hit = 0.2; cm.stunT = Math.max(cm.stunT || 0, 0.5);
       stealOn('phys', dmC);
@@ -6651,7 +6673,7 @@ function execSkillEffect(sk){
   if (sk.kind === 'bolt'){
     var t2 = targetMob;
     if (!t2 || t2.dead) return;
-    var dmg2 = Math.max(1, Math.round(magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08) + skAttr('magic')));
+    var dmg2 = Math.max(1, Math.round((magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08) + skAttr('magic')) * skillDmgClassMul()));
     bolts.push({ x: px, y: py, mob: t2, t: 0, dur: 0.26, dmg: dmg2, color: sk.color, vfx: skStyleOf(sk.id) });
     return;
   }
@@ -6659,7 +6681,7 @@ function execSkillEffect(sk){
     var t3 = targetMob;
     if (!t3 || t3.dead) return;
     addFx('lightning', t3.x, t3.y, 0.32, sk.color);
-    var dmg3 = Math.max(1, Math.round(magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08) + skAttr('magic')));
+    var dmg3 = Math.max(1, Math.round((magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08) + skAttr('magic')) * skillDmgClassMul()));
     dmg3 = hitFor(t3, dmg3);
     t3.hp -= dmg3; t3.hit = 0.2;
     stealOn('magic', dmg3);
@@ -6671,7 +6693,7 @@ function execSkillEffect(sk){
     var t4 = targetMob;
     if (!t4 || t4.dead) return;
     addFx('slash', t4.x, t4.y, 0.35, sk.color);
-    var d4 = Math.max(1, Math.round(magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08) + skAttr('magic')));
+    var d4 = Math.max(1, Math.round((magicPower() * (1 + stats.magicDamage / 100) * skMul(sk) * lvMul * attrDmgMul('magic') * rnd(0.95, 1.08) + skAttr('magic')) * skillDmgClassMul()));
     d4 = hitFor(t4, d4);
     t4.hp -= d4; t4.hit = 0.2;
     var heal4 = Math.max(1, Math.round(d4 * 0.5));
@@ -6692,8 +6714,8 @@ function execSkillEffect(sk){
       var isMagic = clsIsMagic(classKey);
       var base = isMagic ? magicPower() * (1 + stats.magicDamage / 100) * attrDmgMul('magic')
                          : atkPower() * (1 + stats.atkDamage / 100) * attrDmgMul('phys');
-      var d = Math.max(1, Math.round(base * skMul(sk) * lvMul * rnd(0.95, 1.08) +
-                                     skAttr(isMagic ? 'magic' : 'phys')));
+      var d = Math.max(1, Math.round((base * skMul(sk) * lvMul * rnd(0.95, 1.08) +
+                                     skAttr(isMagic ? 'magic' : 'phys')) * skillDmgClassMul()));
       d = hitFor(m, d);
       m.hp -= d; m.hit = 0.18;
       stealOn(isMagic ? 'magic' : 'phys', d);
@@ -6724,7 +6746,7 @@ function execSkillEffect(sk){
       var mm6 = mobs[s6];
       if (mm6.dead || foeBlocked(mm6)) continue;
       if (Math.hypot(mm6.x - t6.x, mm6.y - t6.y) > sr6) continue;
-      var d6 = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
+      var d6 = Math.max(1, Math.round((atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')) * skillDmgClassMul()));
       d6 = hitFor(mm6, d6);
       mm6.hp -= d6; mm6.hit = 0.2;
       mm6.stun = sstun;
@@ -6773,9 +6795,9 @@ function execSkillEffect(sk){
     if (!dtg || dtg.dead) dtg = nearestMob(8);
     if (!dtg) return;
     var mag0 = (classKey === 'mage' || classKey === 'taoist' || classKey === 'warlock');
-    var dps0 = Math.max(1, Math.round((mag0 ? magicPower() * (1 + stats.magicDamage / 100)
+    var dps0 = Math.max(1, Math.round(((mag0 ? magicPower() * (1 + stats.magicDamage / 100)
                                               : atkPower() * (1 + stats.atkDamage / 100)) * skMul(sk) * lvMul +
-                                       skAttr(mag0 ? 'magic' : 'phys')));
+                                       skAttr(mag0 ? 'magic' : 'phys')) * skillDmgClassMul()));
     dtg.dot = { dps: dps0, t: sk.dur || 8, acc: 0, color: sk.color };
     addFx('ice', dtg.x, dtg.y, 0.4, sk.color);
     addFloat(dtg.x, dtg.y - 0.45, sk.name, sk.color, 12);
@@ -6795,7 +6817,7 @@ function execSkillEffect(sk){
       var da = Math.atan2(cdy, cdx) - ang0;
       da = Math.atan2(Math.sin(da), Math.cos(da));
       if (Math.abs(da) > (sk.angle || 0.9)) continue;
-      var dcn = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
+      var dcn = Math.max(1, Math.round((atkPower() * (1 + stats.atkDamage / 100) * skMul(sk) * lvMul * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')) * skillDmgClassMul()));
       dcn = hitFor(cm, dcn);
       cm.hp -= dcn; cm.hit = 0.16;
       stealOn('phys', dcn);
@@ -6868,7 +6890,7 @@ function updateWrath(dt){
     }
     if (best){
       addFx('slash', best.x, best.y, 0.2, '#ffb04a');
-      var wdm = Math.max(1, Math.round(atkPower() * (1 + stats.atkDamage / 100) * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')));
+      var wdm = Math.max(1, Math.round((atkPower() * (1 + stats.atkDamage / 100) * attrDmgMul('phys') * rnd(0.95, 1.08) + skAttr('phys')) * skillDmgClassMul()));
       wdm = hitFor(best, wdm);
       best.hp -= wdm; best.hit = 0.14;
       stealOn('phys', wdm);
@@ -11928,7 +11950,7 @@ function CLS_OF(key){
 }
 function snapshot(auto){
   return {
-    v: 1, t: Date.now(), auto: !!auto, cls: classKey, mapIndex: mapIndex,
+    v: 1, t: Date.now(), auto: !!auto, cls: classKey, mapIndex: mapIndex, sig: charSig(),
     player: { name: player.name, level: player.level, exp: player.exp, expNeed: player.expNeed,
               hp: player.hp, mp: player.mp, gold: player.gold,
               matter: player.matter || 0,
@@ -11959,8 +11981,84 @@ function readSlot(i){
     return JSON.parse(raw);
   } catch (e){ return null; }
 }
-function writeSlot(i, auto){
+/* v155：角色指纹（用于判断「存档里的角色」和「正在玩的角色」是不是同一个） */
+function charSig(){
+  return (player && player.name ? player.name : '无名') + '|' + (classKey || '');
+}
+function slotOwnerSig(d){
+  if (!d || !d.player) return '';
+  if (d.sig) return d.sig;
+  return (d.player.name || '无名') + '|' + (d.cls || '');
+}
+function findEmptySlot(skip){
+  for (var i = 1; i <= SAVE_SLOTS; i++){
+    if (i === skip) continue;
+    if (!readSlot(i)) return i;
+  }
+  return 0;
+}
+var slotAskOpen = false;
+function closeSlotAsk(){
+  slotAskOpen = false;
+  var el = document.getElementById('slotAskMask');
+  if (el && el.parentNode) el.parentNode.removeChild(el);
+}
+function askSlotOverwrite(cb){
+  if (slotAskOpen) return;
+  slotAskOpen = true;
+  var mask = document.createElement('div');
+  mask.id = 'slotAskMask';
+  mask.style.cssText = 'position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.74);' +
+    'display:flex;align-items:center;justify-content:center;padding:14px;';
+  var box = document.createElement('div');
+  box.style.cssText = 'width:100%;max-width:430px;max-height:82vh;overflow:auto;' +
+    'background:linear-gradient(165deg,#1d1610,#0f0c09);border:2px solid #6b4a2a;' +
+    'border-radius:12px;padding:14px;color:#f0e6d2;font-size:14px;line-height:1.55;' +
+    'box-shadow:0 12px 40px rgba(0,0,0,.6);';
+  var h = '<div style="font-size:16px;font-weight:700;color:#ffd479;margin-bottom:6px">存档栏位已满</div>' +
+    '<div style="color:#c9b79c;margin-bottom:10px">检测到当前角色和已保存的角色不同，' +
+    '而 10 个栏位都已占用。请选择要<b style="color:#ffb3b3">覆盖</b>的栏位来存当前角色：</div>';
+  for (var i = 1; i <= SAVE_SLOTS; i++){
+    var d = readSlot(i);
+    var info;
+    if (d){
+      var cn = CLS_OF(d.cls) ? CLS_OF(d.cls).name : (d.cls || '');
+      info = 'Lv.' + d.player.level + ' ' + (d.player.name || '无名') + ' · ' + cn + ' · ' + fmtTime(d.t);
+    } else info = '空栏位';
+    h += '<div data-pick="' + i + '" style="display:flex;justify-content:space-between;gap:8px;' +
+      'padding:9px 10px;margin-bottom:6px;border-radius:8px;cursor:pointer;' +
+      'background:#241b13;border:1px solid #4a3927">' +
+      '<span style="color:#ffd479;font-weight:700">栏位 ' + i + '</span>' +
+      '<span style="color:#cfc0a8;text-align:right;flex:1">' + info + '</span></div>';
+  }
+  h += '<div id="slotAskCancel" style="margin-top:8px;padding:10px;text-align:center;' +
+    'border-radius:8px;background:#2b2118;border:1px solid #4a3927;color:#c9b79c;cursor:pointer">' +
+    '取消（稍后再选，期间不自动存档）</div>';
+  box.innerHTML = h;
+  mask.appendChild(box);
+  document.body.appendChild(mask);
+  Array.prototype.forEach.call(box.querySelectorAll('[data-pick]'), function(node){
+    node.addEventListener('click', function(){
+      var pick = parseInt(node.getAttribute('data-pick'), 10);
+      closeSlotAsk();
+      if (cb) cb(pick);
+    });
+  });
+  document.getElementById('slotAskCancel').addEventListener('click', function(){
+    closeSlotAsk();
+    if (cb) cb(0);
+  });
+}
+function writeSlot(i, auto, force){
   if (!started) return false;
+  // v155：目标栏位里存的是别的角色时，绝不默默覆盖
+  if (!force){
+    var __d0 = readSlot(i);
+    if (__d0 && slotOwnerSig(__d0) !== charSig()){
+      autoSave();
+      return false;
+    }
+  }
   try {
     localStorage.setItem(slotKeyOf(i), JSON.stringify(snapshot(auto)));
     lastSaveSlot = i;
@@ -11974,7 +12072,7 @@ function writeSlot(i, auto){
 function manualSave(i){
   var old = readSlot(i);
   var doSave = function(){
-    if (writeSlot(i, false)) toast('已存档到栏位 ' + i, 1800);
+    if (writeSlot(i, false, true)) toast('已存档到栏位 ' + i, 1800);
     if (storeOpen) renderStore();
   };
   if (old){
@@ -11984,7 +12082,27 @@ function manualSave(i){
 }
 function autoSave(){
   if (!started) return;
-  if (writeSlot(lastSaveSlot, true)) toast('自动存档 → 栏位 ' + lastSaveSlot, 1300);
+  var __cur = charSig(), __i = lastSaveSlot, __d = readSlot(__i);
+  if (__d && slotOwnerSig(__d) !== __cur){
+    // v155：检测到换角色 —— 先找空栏位，没有空位再问玩家覆盖哪一格
+    var __e = findEmptySlot(0);
+    if (__e > 0){
+      if (writeSlot(__e, true, true)){
+        toast('检测到新角色：已自动存到空栏位 ' + __e + '（栏位 ' + __i + ' 仍是原来的角色）', 3400);
+      }
+    } else if (!slotAskOpen){
+      askSlotOverwrite(function(pick){
+        if (pick && writeSlot(pick, true, true)){
+          toast('当前角色已存入栏位 ' + pick + '（覆盖了原存档）', 2600);
+          if (storeOpen) renderStore();
+          if (!classScreen.classList.contains('hide')) renderClassSaves();
+        }
+      });
+    }
+    if (storeOpen) renderStore();
+    return;
+  }
+  if (writeSlot(__i, true)) toast('自动存档 → 栏位 ' + __i, 1300);
   if (storeOpen) renderStore();
 }
 function loadSlot(i){
@@ -13074,6 +13192,7 @@ function startGame(clsKey){
   classScreen.classList.add('hide');
   audUnlock(); audApply(); musicPlay(0, false);
   started = true;
+  try { autoSave(); } catch (eA1) {}
   toast(c.name + ' 加入战场　·　初始属性 力' + __AS.str + ' 敏' + __AS.agi + ' 智' + __AS.int, 3200);
   if (document.body.classList.contains('touch')){
     setTimeout(function(){ toast('任意位置按住滑动即走位 · 点怪锁定 · 点地移动', 2800); }, 1500);
@@ -14364,8 +14483,8 @@ function importCode(){
 // 每次存档后自动上传（绑定云同步时）
 (function hookPush(){
   var origWrite = writeSlot;
-  writeSlot = function(i, auto){
-    var ok = origWrite(i, auto);
+  writeSlot = function(i, auto, force){
+    var ok = origWrite(i, auto, force);
     if (ok){
       var cfg = cloudCfg();
       if (cfg.token && cfg.gistId && curAccount) cloudPush(false);
