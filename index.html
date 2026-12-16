@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v181</title>
+<title>像素战斗 v186</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -4120,7 +4120,7 @@ var CLASSES = {
     hp: 180, hpG: 17, mp: 40, mpG: 3,
     atk: 22, atkG: 4.6, mag: 6, magG: 1.2,
     chr: { shirt: '#b04a34', shirtLo: '#8a3423' },
-    startSkills: ['sha', 'lie', 'ban', 'chong'],
+    startSkills: ['sha', 'lie', 'ban', 'warstun'],
     tip: 'WASD 移动　·　点击怪物攻击　·　1/2/3 技能　·　右键技能可自动释放　·　技能书只由 BOSS 掉落　·　E 装备栏'
   },
   mage: {
@@ -4128,7 +4128,7 @@ var CLASSES = {
     hp: 110, hpG: 8, mp: 110, mpG: 8,
     atk: 10, atkG: 2.0, mag: 18, magG: 5.5,
     chr: { shirt: '#5a4fbf', shirtLo: '#433a9b' },
-    startSkills: ['huo', 'lei', 'bing', 'blink'],
+    startSkills: ['huo', 'lei', 'mageslow', 'blink'],
     tip: 'WASD 移动　·　点击怪物锁定　·　1 火球 2 雷电 3 冰咆哮　·　右键技能可自动释放　·　技能书只由 BOSS 掉落　·　E 装备栏'
   },
   taoist: {
@@ -4136,7 +4136,7 @@ var CLASSES = {
     hp: 140, hpG: 11, mp: 80, mpG: 5,
     atk: 14, atkG: 3.0, mag: 14, magG: 4.0,
     chr: { shirt: '#4e8f5a', shirtLo: '#3b7046' },
-    startSkills: ['yu', 'fu', 'zhao', 'gu'],
+    startSkills: ['yu', 'fu', 'zhao', 'taostun'],
     tip: 'WASD 移动　·　1 治愈 2 火符 3 骷髅 4 神兽　·　召唤兽上限 2 只　·　右键技能可自动释放　·　技能书只由 BOSS 掉落'
   },
   rogue: {
@@ -4195,6 +4195,7 @@ var SKILL_LIB = {
   fen:  { id:'fen',  name:'分裂斩',   icon:'✧', mp:14, cd:9,  kind:'aoe',   mul:2.0, radius:2.4, color:'#ffd0a0' },
   xuan: { id:'xuan', name:'旋风斩',   icon:'🌀', mp:10, cd:6,  kind:'aoe',   mul:1.7, radius:2.6, color:'#ffe27a' },
   chong:{ id:'chong',name:'野蛮冲撞', icon:'🐃', mp:16, cd:12, kind:'charge',mul:2.6, range:15, radius:1.9, color:'#ff9a5a' },
+  warstun:{ id:'warstun', name:'雷霆震荡', icon:'🔨', mp:12, cd:10, kind:'stun', mul:1.5, stun:1.8, radius:3.0, cast:0.25, color:'#ffb04a' },
   /* 法师 */
   huo:  { id:'huo',  name:'火球术',   icon:'🔥', mp:6,  cd:0.8, kind:'bolt',  mul:1.0, cast:0.35, color:'#ff8a3a' },
   lei:  { id:'lei',  name:'雷电术',   icon:'⚡', mp:14, cd:3,  kind:'strike', mul:2.0, cast:0.3,  color:'#cfd8ff' },
@@ -4203,8 +4204,9 @@ var SKILL_LIB = {
   liu:  { id:'liu',  name:'流星火雨', icon:'☄', mp:26, cd:14, kind:'aoe',   mul:2.4, radius:3.4, cast:0.5, color:'#ff7a3a' },
   han:  { id:'han',  name:'寒冰掌',   icon:'❄', mp:12, cd:7,  kind:'strike', mul:2.2, cast:0.3, color:'#9fe0ff' },
   shuang:{ id:'shuang', name:'冰霜雪雨', icon:'🌨', mp:22, cd:10, kind:'aoe', mul:2.0, radius:3.0, cast:0.4, color:'#bfeaff' },
+  mageslow:{ id:'mageslow', name:'寒冰禁锢', icon:'❄', mp:14, cd:10, kind:'stun', mul:1.3, stun:1.8, radius:3.0, cast:0.3, color:'#9fe0ff' },
   /* 道士 */
-  yu:   { id:'yu',   name:'治愈术',   icon:'✚', mp:10, cd:6,  kind:'heal',  ratio:0.35, cast:0.3, color:'#7fe09a' },
+  yu:   { id:'yu',   name:'治愈术',   icon:'✚', mp:10, cd:15, kind:'heal',  ratio:0.35, cast:0.3, color:'#7fe09a' },
   fu:   { id:'fu',   name:'灵魂火符', icon:'🎴', mp:8,  cd:1.2, kind:'bolt',  mul:1.2, cast:0.3, color:'#ffc46a' },
   zhao: { id:'zhao', name:'召唤骷髅', icon:'💀', mp:16, cd:20, kind:'summon', pet:'skeleton', cast:0.5, color:'#e0e0d8' },
   gu:   { id:'gu',   name:'召唤神兽', icon:'🐺', mp:26, cd:20, kind:'summon', pet:'beast', cast:0.6, color:'#ffb45a' },
@@ -4213,6 +4215,7 @@ var SKILL_LIB = {
   ju:   { id:'ju',   name:'飓风破',   icon:'🌪', mp:18, cd:9,  kind:'aoe',   mul:1.8, radius:2.8, cast:0.3, color:'#9ee6a8' },
   si:   { id:'si',   name:'死亡之眼', icon:'👁', mp:20, cd:12, kind:'strike', mul:2.8, cast:0.4, color:'#c07bff' },
   shix: { id:'shix', name:'嗜血术',   icon:'🩸', mp:14, cd:9,  kind:'drain', mul:1.8, cast:0.25, color:'#ff5a6a' },
+  taostun:{ id:'taostun', name:'镇魂咒', icon:'🌀', mp:14, cd:10, kind:'stun', mul:1.3, stun:1.8, radius:3.0, cast:0.3, color:'#9ee6a8' },
   /* 盗贼（基础） */
   bp:     { id:'bp',     name:'背刺',   icon:'🗡', mp:6,  cd:3,  kind:'melee', mul:2.9, range:2.0, color:'#e0e0ff' },
   rip:    { id:'rip',    name:'割裂',   icon:'🩸', mp:9,  cd:8,  kind:'dot',   mul:0.45, dur:10, color:'#ff6a6a' },
@@ -4250,7 +4253,7 @@ var SKILL_LIB = {
   crus: { id:'crus', name:'十字军打击', icon:'✝', mp:6,  cd:3.2, kind:'melee', mul:2.4, range:2.0, color:'#ffe9a8' },
   fend: { id:'fend', name:'奉献',       icon:'✨', mp:12, cd:7,  kind:'aoe',   mul:1.6, radius:2.8, color:'#ffd479' },
   hamr: { id:'hamr', name:'制裁之锤',   icon:'🔨', mp:10, cd:8,  kind:'stun',  mul:1.6, stun:2.0, radius:3.2, cast:0.25, color:'#c9d8ff' },
-  flash:{ id:'flash',name:'圣光闪现',   icon:'💫', mp:14, cd:6,  kind:'heal',  ratio:0.40, cast:0.25, color:'#fff3c0' },
+  flash:{ id:'flash',name:'圣光闪现',   icon:'💫', mp:14, cd:15, kind:'heal',  ratio:0.40, cast:0.25, color:'#fff3c0' },
   /* 圣骑士（BOSS 技能书） */
   avsh: { id:'avsh', name:'复仇者之盾', icon:'🛡', mp:18, cd:9,  kind:'chain', mul:1.9, radius:7, cast:0.3, color:'#ffd479' },
   wisb: { id:'wisb', name:'智慧祝福',   icon:'🕊', mp:20, cd:20, kind:'aura',  regen:5, color:'#bfe8ff' },
@@ -4427,12 +4430,14 @@ function makeBook(id, cls){
 
 /* ================= 角色 ================= */
 var player = { hp: 180, maxHp: 180, mp: 40, maxMp: 40,
-               level: 1, exp: 0, expNeed: 24, gold: 0, name: '无名' };
+               level: 1, exp: 0, expNeed: 24, gold: 0, name: '无名',
+               fearT: 0, curseT: 0 };
 var started = false;
 var px = SPAWN.x, py = SPAWN.y;
 var facing = 'down', walkPhase = 0, moving = false;
 var moveTarget = null, targetMob = null;
 var atkCd = 0, swingT = 0, regenT = 0, skillGcd = 0;   // v177：技能公共冷却
+var playerKb = null;   // v183：击退冲量 {ux,uy,left,spd}
 var cdState = {};
 var autoSkill = {};
 var casting = null;   // {sk, t, total}
@@ -5863,7 +5868,7 @@ function updateMobs(dt){
       if (rangedHere && inShoot && m.shotCd <= 0 && m.atkCd <= 0){
         mobShoot(m, tgt, tIsPlayer);
       } else if (!tooClose && m.atkCd <= 0 && td <= atkR + (m.boss ? 1.4 : 2.6)){
-        m.atkCd = 1.5;
+        m.atkCd = m.raid ? 0.5 : 1.5;
         if (td <= atkR + 0.02) mobMeleeDamage(m, tgt, tIsPlayer);      // 已经贴身：直接打
         else mobLungeStart(m, tgt, tIsPlayer);                        // v140：先撞到身上再弹回
       }
@@ -6219,7 +6224,7 @@ function mobShoot(m, tgt, tIsPlayer){
   mobShots.push({ x: m.x, y: m.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
                   t: 0, life: 1.15, dmg: dmg, arch: m.arch, lvl: m.level || 1, col: col,
                   tier: m.tier || 0, boss: !!m.boss, isSuper: !!m.isSuper });
-  m.shotCd = 2.0 + Math.random() * 0.6;
+  m.shotCd = m.raid ? 0.5 : 2.0 + Math.random() * 0.6;
   m.atkCd = 0.35;
   addFx('summon', m.x, m.y, 0.2, col);
 }
@@ -6493,13 +6498,15 @@ function doAttack(m){
 
 function stealOn(kind, dmg){
   /* v149：吸血对物理与法术攻击都生效 */
+  var baseHp = player.baseHp || player.maxHp;
+  var baseMp = player.baseMp || player.maxMp;
   if (stats.lifeSteal > 0 && player.hp < player.maxHp){
-    var h = Math.max(1, Math.round(dmg * stats.lifeSteal / 100));
+    var h = Math.max(1, Math.round(baseHp * stats.lifeSteal / 100));
     player.hp = Math.min(player.maxHp, player.hp + h);
     addFloat(px, py - 0.5, '+' + h, '#7fe09a', 11);
   }
   if (kind === 'magic' && stats.manaSteal > 0 && player.mp < player.maxMp){
-    var mp = Math.max(1, Math.round(dmg * stats.manaSteal / 100));
+    var mp = Math.max(1, Math.round(baseMp * stats.manaSteal / 100));
     player.mp = Math.min(player.maxMp, player.mp + mp);
   }
 }
@@ -7197,9 +7204,10 @@ if (atkBtnEl){
 /* 按住攻击键：自动打最近的怪（没目标就找 7 格内最近的） */
 function mobileAttackTick(){
   if (!atkHold || atkCd > 0 || casting) return;
-  var reach = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue') ? 1.35 : 5.4;
+  var meleeM = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue');
+  var reach = meleeM ? 1.35 : 15;
   var t = targetMob;
-  if (!t || t.dead) t = nearestMob(Math.max(7, reach + 1));
+  if (!t || t.dead) t = nearestMob(15);
   if (!t || t.dead) return;
   var d = Math.hypot(t.x - px, t.y - py);
   if (d > reach + 0.65) return;
@@ -9820,8 +9828,8 @@ function exitRaid(){ raidMode = false; enterTower(0); }
 var raidGrounds = [];
 function knockPlayer(dist, fx, fy){
   var dx = px - fx, dy = py - fy, dl = Math.hypot(dx, dy) || 1;
-  var nx = px + dx / dl * dist, ny = py + dy / dl * dist;
-  if (walkableCell(Math.round(nx), Math.round(ny))){ px = nx; py = ny; }
+  var ux = dx / dl, uy = dy / dl;
+  playerKb = { ux: ux, uy: uy, left: dist, spd: dist / 0.28 };
   addFx('wind', px, py, 0.4, '#ffb0a0');
 }
 function drawRaidGrounds(camX, camY){
@@ -13261,9 +13269,10 @@ function tickHangTower(){
     walkAlong(towerPortal.x, towerPortal.y);
     return;
   }
-  var reach = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue') ? 1.3 : 5.4;
+  var meleeHang = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue');
+  var reach = meleeHang ? 1.3 : 15;
   var t = hangTarget;
-  if (!t || t.dead) t = nearestMob(14);
+  if (!t || t.dead) t = nearestMob(15);
   if (t){
     var d = Math.hypot(t.x - px, t.y - py);
     var holdR = (hangHoldMob === t) ? reach * 1.15 : reach;
@@ -13274,7 +13283,7 @@ function tickHangTower(){
       return;
     }
     hangTarget = t; targetMob = null; hangHoldMob = null;
-    walkAlong(t.x, t.y);
+    if (meleeHang) walkAlong(t.x, t.y);
     return;
   }
   // 塔内也自动捡装备（没怪时先捡完再上楼）
@@ -13390,7 +13399,8 @@ function tickHang(){
     walkAlong(PORTAL.x, SAFE.y0 + SAFE.h - 3);
     return;
   }
-  var reach = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue') ? 1.3 : 5.4;
+  var meleeHang = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue');
+  var reach = meleeHang ? 1.3 : 15;
   // 一直保留一个巡逻点，打完怪接着往那走（真正的全图巡逻）
   if (!hangPatrol || Math.hypot(hangPatrol.x - px, hangPatrol.y - py) < 1.4){
     pickPatrol(); hangPath = null; hangPathGoal = null;
@@ -13441,7 +13451,7 @@ function tickHang(){
   hangLastHp = player.hp;
 
   var t = hangTarget;
-  if (!t || t.dead) t = nearestMob(9);
+  if (!t || t.dead) t = nearestMob(15);
   if (t){
     var d = Math.hypot(t.x - px, t.y - py);
     // 已经在打这个目标时射程给 15% 缓冲，避免怪在射程边缘微动导致走走停停
@@ -13452,7 +13462,7 @@ function tickHang(){
       if (atkCd <= 0 && !casting) doAttack(t);
       return;
     }
-    if (d <= 7){                 // 顺路追一下，太远就继续巡逻
+    if (meleeHang && d <= 7){                 // 近战顺路追一下；远程不追击，继续巡逻
       hangTarget = t; targetMob = null; hangHoldMob = null;
       walkAlong(t.x, t.y);
       return;
@@ -13971,6 +13981,16 @@ function updateMobsIdle(dt){
 
 function updatePlayer(dt){
   if (skillGcd > 0) skillGcd -= dt;
+  if (playerKb && playerKb.left > 0){
+    var kd = Math.min(playerKb.left, playerKb.spd * dt);
+    var kst = Math.max(1, Math.ceil(kd / 0.1));
+    var kx = playerKb.ux * kd / kst, ky = playerKb.uy * kd / kst;
+    for (var ki = 0; ki < kst; ki++){ if (!moveTo(px + kx, py + ky)) break; }
+    playerKb.left -= kd;
+    if (playerKb.left <= 0) playerKb = null;
+    walkPhase += dt * 9; moving = true;
+    return;
+  }
   var dx = 0, dy = 0, wantMove = false;
 
   if (keys['w'] || keys['arrowup']){ dx -= 1; dy -= 1; wantMove = true; }
@@ -13984,18 +14004,18 @@ function updatePlayer(dt){
 
   if (wantMove) moveTarget = null;
 
-  if (!wantMove && targetMob && !targetMob.dead && player.fearT <= 0){
+  if (!wantMove && targetMob && !targetMob.dead && (player.fearT || 0) <= 0){
     var tdx = targetMob.x - px, tdy = targetMob.y - py;
     var tdist = Math.hypot(tdx, tdy);
-    var reach = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue') ? 1.25 : 5.2;
-    if (tdist > reach){
+    var meleeP = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue');
+    var reach = meleeP ? 1.25 : 15;
+    if (meleeP && tdist > reach){
       dx = tdx / tdist; dy = tdy / tdist; wantMove = true;
     } else {
       var sdx0 = tdx - tdy, sdy0 = tdx + tdy;
       if (Math.abs(sdx0) > Math.abs(sdy0) * 1.05) facing = sdx0 > 0 ? 'right' : 'left';
       else facing = sdy0 > 0 ? 'down' : 'up';
-      if (atkCd <= 0 && !casting &&
-          (!isRangedClass() || Math.hypot(targetMob.x - px, targetMob.y - py) <= 7)) doAttack(targetMob);
+      if (atkCd <= 0 && !casting && (meleeP || tdist <= 15)) doAttack(targetMob);
     }
   }
 
