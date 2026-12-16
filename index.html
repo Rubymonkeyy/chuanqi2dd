@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v159</title>
+<title>像素战斗 v181</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -853,6 +853,11 @@ body.touch #colBtn{top:248px}
     <div class="srow"><label>音效音量</label><input type="range" id="setSfx" min="0" max="100" step="5"><b id="setSfxV">80%</b></div>
     <div class="srow"><label>画面缩放</label><input type="range" id="setZoom" min="60" max="150" step="5"><b id="setZoomV">100%</b></div>
     <div class="srow"><label>画面亮度</label><input type="range" id="setBright" min="50" max="160" step="5"><b id="setBrightV">100%</b></div>
+    <div class="cdWrap">
+      <input id="setCode" type="text" placeholder="输入命令，如 dengji200" autocomplete="off">
+      <div class="cdBtn" id="setCodeGo">确定</div>
+    </div>
+    <div class="cdMsg" id="setCodeMsg">命令：dengji等级（如 dengji200）· jinbi金币 · wuzhi物质 · chuangshi突破石 · full 回满 · ronghuozhixin 全套熔火装备</div>
     <div class="stip">拖动即时生效，设置自动保存；也可用 K / N 键快速开关音乐与音效</div>
     <div class="sbtn" id="setReset">恢复默认</div>
     <div class="sbtn sbtnDanger" id="setExit">返回选择人物</div>
@@ -1123,7 +1128,7 @@ body.touch #colBtn{top:248px}
 /* ================= 常量 ================= */
 var TW = 64, TH = 32;
 var MAPW = 156, MAPH = 156;
-var T_GRASS = 0, T_DIRT = 1, T_STONE = 2, T_WATER = 3;
+var T_GRASS = 0, T_DIRT = 1, T_STONE = 2, T_WATER = 3, T_LAVA = 4;
 var BASE_SPEED = 4.8;   // 基础移速 +50%（3.2 → 4.8）
 var CAP_MOVE = 50, CAP_OTHER = 200, CAP_STEAL = 10, CAP_REGEN = 2, CAP_CRIT = 50;
 /* v144：突破 200 级后所有词条上限解除 */
@@ -1752,6 +1757,51 @@ function syncSetUI(){
   if (bm){ bm.textContent = audioCfg.music > 0 ? '♪ 音乐' : '♪ 音乐关'; bm.classList.toggle('off', !(audioCfg.music > 0)); }
   if (bs2){ bs2.textContent = audioCfg.sfx > 0 ? '🔊 音效' : '🔈 音效关'; bs2.classList.toggle('off', !(audioCfg.sfx > 0)); }
 }
+function applyCode(raw){
+  var msg = document.getElementById('setCodeMsg');
+  if (!started){ if (msg){ msg.textContent = '还没开始游戏'; msg.classList.add('err'); } return; }
+  var s = String(raw || '').trim().toLowerCase();
+  if (!s){ if (msg){ msg.textContent = '请输入命令'; msg.classList.add('err'); } return; }
+  var m;
+  if (m = s.match(/^(?:dengji|level)(\d{1,3})$/)){
+    var n = Math.max(1, Math.min(BREAK_MAX, parseInt(m[1], 10)));
+    var d = n - player.level;
+    if (d > 0){ player.baseHp += CLS().hpG * d; player.baseMp += CLS().mpG * d; }
+    player.level = n; player.exp = 0;
+    player.expNeed = Math.round(24 * Math.pow(n, 1.62));
+    recompute(); player.hp = player.maxHp; player.mp = player.maxMp;
+    updateHud(); if (panelOpen) renderPanel();
+    if (msg) msg.textContent = '等级已设置为 Lv.' + n;
+    toast('★ 等级已设置为 Lv.' + n, 2600); sfx('level');
+  } else if (m = s.match(/^(?:jinbi|gold)(\d+)$/)){
+    player.gold = Math.max(0, parseInt(m[1], 10));
+    updateHud(); if (panelOpen) renderPanel();
+    if (msg) msg.textContent = '金币已设置为 ' + player.gold;
+  } else if (m = s.match(/^(?:wuzhi|matter)(\d+)$/)){
+    player.matter = Math.max(0, parseInt(m[1], 10));
+    updateHud(); if (panelOpen) renderPanel();
+    if (msg) msg.textContent = '物质已设置为 ' + player.matter;
+  } else if (m = s.match(/^(?:chuangshi|brk)(\d+)$/)){
+    player.brk = Math.max(0, parseInt(m[1], 10));
+    updateHud(); if (panelOpen) renderPanel();
+    if (msg) msg.textContent = '突破石已设置为 ' + player.brk;
+  } else if (s === 'ronghuozhixin'){
+    var added = 0;
+    SLOTS.forEach(function(sl){
+      bag.push(makeSuperItem(sl.id)); added++;
+      var rit = makeRaidItem();
+      rit.slot = sl.id; rit.name = '真熔火之心·' + slotWordById(sl.id);
+      bag.push(rit); added++;
+    });
+    updateHud(); if (panelOpen) renderPanel();
+    if (msg) msg.textContent = '已放入背包 ' + added + ' 件（205 超神 + 210 真熔火）';
+    toast('★ 已发放 ' + added + ' 件熔火之心装备，打开背包查看', 3200);
+  } else {
+    if (msg){ msg.textContent = '无法识别的命令：' + s; msg.classList.add('err'); }
+    toast('无法识别的命令', 2200); return;
+  }
+  if (msg) msg.classList.remove('err');
+}
 function openSettings(){
   var w = document.getElementById('setWrap');
   if (!w) return;
@@ -1832,6 +1882,10 @@ function initSettings(){
     GAME_SET.bright = 1; applyBright(); applyZoom(1);
     audApply(); audSave(); syncSetUI(); toast('设置已恢复默认');
   });
+  var cg = document.getElementById('setCodeGo'), ci = document.getElementById('setCode');
+  function fireCode(){ applyCode(ci ? ci.value : ''); }
+  if (cg) cg.addEventListener('click', fireCode);
+  if (ci) ci.addEventListener('keydown', function(e){ if (e.key === 'Enter') fireCode(); });
   syncSetUI();
   applyBright();
 }
@@ -2065,6 +2119,7 @@ function getAssets(biomeIdx, styleKey){
   a.ground[T_GRASS] = makeGround(pal.grass);
   a.ground[T_DIRT]  = makeGround(pal.dirt);
   a.ground[T_STONE] = makeGround(pal.stone);
+  a.ground[T_LAVA] = makeGround({ colors: ['#7a1408', '#a82410', '#5a0d05'], speckle: '#ff8a2a', seed: 7, edge: '#3a0803' });
   for (var f = 0; f < 3; f++) a.water.push(makeGround(pal.water, f));
   assetCache[key] = a;
   return a;
@@ -2459,6 +2514,7 @@ function isSafe(x, y){
 }
 function genMap(){
   map = []; props = []; propMap = {};
+  if (raidMode){ FEAT = null; genRaidMap(); obelisks = []; return; }
   if (towerMode){ FEAT = null; genTowerMap(); obelisks = []; return; }   // 通天塔不刷方尖塔
   for (var y = 0; y < MAPH; y++){
     var row = [];
@@ -2851,8 +2907,8 @@ function drawRockGiant(sx, sy, phase){
 }
 function walkableCell(tx, ty){
   if (tx < 1 || ty < 1 || tx > MAPW - 2 || ty > MAPH - 2) return false;
-  if (towerMode && !inTowerRoom(tx, ty)) return false;
-  if (map[ty][tx] === T_WATER) return false;
+  if ((towerMode && !raidMode) && !inTowerRoom(tx, ty)) return false;
+  if (map[ty][tx] === T_WATER) return false;   // T_LAVA 为副本熔浆，可踩但持续掉血
   if (propMap[ty * 1000 + tx]) return false;
   return true;
 }
@@ -2869,8 +2925,8 @@ var STAT_META = {
   magicDamage: { label: '魔法伤害', cap: CAP_OTHER, base: [6, 18] },
   crit:        { label: '暴击率',   cap: CAP_CRIT,  base: [1.5, 3.2], dp: 1 },
   critDmg:     { label: '暴击伤害', cap: CAP_OTHER, base: [6, 18], dp: 1 },
-  lifeSteal:   { label: '吸血',     cap: CAP_STEAL, base: [1, 3] },
-  manaSteal:   { label: '魔法吸蓝', cap: CAP_STEAL, base: [1, 3] },
+  lifeSteal:   { label: '吸血',     cap: CAP_STEAL, base: [0.1, 0.5], dp: 1 },
+  manaSteal:   { label: '魔法吸蓝', cap: CAP_STEAL, base: [0.1, 0.5], dp: 1 },
   hpRegen:     { label: '回血',     cap: CAP_REGEN, base: [0.1, 0.5], dp: 1 },
   mpRegen:     { label: '回蓝',     cap: CAP_REGEN, base: [0.1, 0.5], dp: 1 },
   hp:          { label: '生命值',   cap: 999999, base: [2, 4],   flat: 1, lvScale: 0.50 },
@@ -2894,8 +2950,9 @@ function isPctStat(k){
 }
 function clampPctStat(k, raw, level){
   var m = STAT_META[k];
-  var hi = Math.min(m.cap, affixCapPct(level));
-  var lo = (k === 'hpRegen' || k === 'mpRegen') ? 0.1 : 1;
+  var isStealRegen = (k === 'lifeSteal' || k === 'manaSteal' || k === 'hpRegen' || k === 'mpRegen');
+  var hi = isStealRegen ? 0.5 : Math.min(m.cap, affixCapPct(level));
+  var lo = isStealRegen ? 0.1 : 1;
   if (lo > hi) lo = hi;
   return Math.round(Math.min(hi, Math.max(lo, raw)) * 10) / 10;
 }
@@ -2904,7 +2961,7 @@ function statFloor(k){
   var m = STAT_META[k];
   if (!m) return 1;
   if (!isPctStat(k)) return 1;
-  return (k === 'hpRegen' || k === 'mpRegen') ? 0.1 : 1;
+  return (k === 'lifeSteal' || k === 'manaSteal' || k === 'hpRegen' || k === 'mpRegen') ? 0.1 : 1;
 }
 function fixZeroStats(it){
   if (!it || !it.stats) return it;
@@ -2995,7 +3052,7 @@ function makeSuperItem(slotId){
   var st = { str: 200, agi: 200, int: 200,
              atk: 500, mag: 500, pdef: 400, mdef: 400, hp: 3000, mp: 3000,
              moveSpeed: 15, atkSpeed: 20, castSpeed: 20, atkDamage: 20, magicDamage: 20,
-             crit: 20, critDmg: 20, lifeSteal: 10, manaSteal: 10, hpRegen: 5, mpRegen: 5 };
+             crit: 20, critDmg: 20, lifeSteal: 0.5, manaSteal: 0.5, hpRegen: 0.5, mpRegen: 0.5 };
   var sid = slotId || pick(SLOTS).id;
   return { id: itemSeq++, slot: sid, rarity: 8, level: SUPER_LV, super: 1,
            name: '熔火之心·' + slotWordById(sid), stats: st, dur: 100, maxDur: 100 };
@@ -3104,6 +3161,22 @@ function makeItem(rar, lv){
   return fixZeroStats({ id: itemSeq++, slot: slot.id, rarity: r.id, level: level,
            name: itemName(slot.id, level), stats: itemStats,
            dur: 100, maxDur: 100 });
+}
+/* v161：熔火之心副本专属掉落「真熔火之心」——205 级装备底子，词条 ×1.5，210 级 */
+function makeRaidItem(){
+  var base = makeSuperItem();
+  var st = {};
+  var STEAL_REGEN = { lifeSteal:1, manaSteal:1, hpRegen:1, mpRegen:1 };
+  for (var k in base.stats){
+    if (STEAL_REGEN[k]){ st[k] = 0.5; continue; }
+    var v = base.stats[k] * 1.5;
+    st[k] = (k === 'str' || k === 'agi' || k === 'int' || k === 'atk' || k === 'mag' ||
+             k === 'pdef' || k === 'mdef' || k === 'hp' || k === 'mp')
+      ? Math.round(v) : Math.round(v * 10) / 10;
+  }
+  var sid = pick(SLOTS).id;
+  return { id: itemSeq++, slot: sid, rarity: 8, level: 210, raid: 1, super: 1,
+           name: '真熔火之心·' + slotWordById(sid), stats: st, dur: 100, maxDur: 100 };
 }
 /* v100：旧存档里的「道术」词条并入「魔法」 */
 function migrateTaoItem(it){
@@ -4212,7 +4285,9 @@ function skillMpCost(sk){
     if (mySkills[i].id === sk.id){ lv = mySkills[i].lv || 1; break; }
   }
   var cut = Math.min(70, talCur().mpAll || 0);
-  return Math.max(1, Math.round(sk.mp * lv * (1 - cut / 100)));   // 耗蓝 = 技能等级 × 基础耗蓝，天赋可减
+  var cost = Math.max(1, Math.round(sk.mp * lv * (1 - cut / 100)));
+  if (player.curseT > 0) cost = Math.round(cost * 5);   // v162：诅咒 · 耗蓝翻 5 倍
+  return cost;
 }
 function skillLvMul(id){
   var st = null;
@@ -4357,7 +4432,7 @@ var started = false;
 var px = SPAWN.x, py = SPAWN.y;
 var facing = 'down', walkPhase = 0, moving = false;
 var moveTarget = null, targetMob = null;
-var atkCd = 0, swingT = 0, regenT = 0;
+var atkCd = 0, swingT = 0, regenT = 0, skillGcd = 0;   // v177：技能公共冷却
 var cdState = {};
 var autoSkill = {};
 var casting = null;   // {sk, t, total}
@@ -4532,7 +4607,7 @@ function levelMissRate(m){
   return Math.min(80, 20 + (t - 1) * 10);
 }
 /* 对怪物造成伤害的唯一入口：越级越高越容易 MISS，暴击率按词条判定（上限 50%） */
-function hitFor(m, raw){
+function hitFor(m, raw, fromBasic){
   var missP = levelMissRate(m);
   if (missP > 0 && Math.random() * 100 < missP){    // 越级：有几率打空
     addFloat(m.x, m.y, 'MISS', '#9aa4ad', 15);
@@ -4548,6 +4623,8 @@ function hitFor(m, raw){
   var red = Math.min(0.60, def / (def + 80 + m.level * 4));
   if (m.passive) m.provoked = 8;        // 被动怪被打后还手 8 秒
   var out = raw * (1 - red);
+  if (m.raid && !fromBasic) out *= 0.1;   // v177：副本首领承受玩家技能伤害减少 90%
+  if (m.shieldT > 0) out *= 0.5;            // v162：沙斯免伤 50%
   if (m.mark > 0) out *= 1.25;          // 猎人印记：受到伤害 +25%
   var crit = Math.random() * 100 < playerCritRate();
   if (crit){
@@ -4557,6 +4634,11 @@ function hitFor(m, raw){
   lastCrit = crit;
   var __out = Math.max(0, Math.round(out));
   if (__out > 0) artOnHitMob(m);
+  if (m.reflectT > 0 && __out > 0){        // v162：管理者反魔盾 100% 返还
+    player.hp -= __out;
+    addFloat(px, py, '反弹 -' + __out, '#d8d8d8', 15);
+    if (player.hp <= 0) onPlayerDeath();
+  }
   return __out;
 }
 // 在人物附近找一个合法刷怪格（圆环随机，避开安全屋）
@@ -4599,6 +4681,7 @@ function spawnMobs(){
   mobs = [];
   if (typeof bossZones !== 'undefined') bossZones.length = 0;
   mobShots.length = 0;
+  if (raidMode){ spawnRaidMobs(); return; }
   if (towerMode){ spawnTowerMobs(); return; }
   for (var i = 0; i < MOB_COUNT; i++){
     var m0 = newMob();
@@ -4614,7 +4697,7 @@ function wildCount(){
   return n;
 }
 function refillMobs(dt){
-  if (towerMode) return;      // 塔内不补刷，必须清空
+  if (towerMode || raidMode) return;      // 塔内/副本不补刷，必须清空
   // 远处的普通怪直接消失（回到范围内再补刷）
   for (var i = mobs.length - 1; i >= 0; i--){
     var m = mobs[i];
@@ -5420,7 +5503,7 @@ function updateBossZones(dt){
       z.fired = true;
       skillBurst(z);
       addFx('boom', z.x, z.y, 0.45, z.sk.color);
-      if (bossZoneHit(z, px, py)){
+      if (!z.raid && bossZoneHit(z, px, py)){
         var raw = Math.round((z.m.dmg || 10) * z.sk.mul * (z.m.isSuper ? 1.35 : 1) * rnd(0.95, 1.05));
         var dm = applyShield(mobHitPlayer(z.m, raw));
         player.hp -= dm;
@@ -5452,8 +5535,9 @@ function updateBossCast(m, dt){
   if (m.skCd > 0) m.skCd -= dt;
   if (m.skCd > 0) return false;
   if (isSafe(px, py) || Math.hypot(px - m.x, py - m.y) > 11){ m.skCd = 1.0; return false; }
-  bossCastStart(m, BOSS_SKILLS[ri(0, BOSS_SKILLS.length - 1)]);
-  m.skCd = 5.5 + Math.random() * 3.2;
+  var __pool = m.raid ? RAID_SKILLS : BOSS_SKILLS;
+  bossCastStart(m, __pool[ri(0, __pool.length - 1)]);
+  m.skCd = (m.raid ? 6 : 5.5) + Math.random() * 3.2;
   return true;
 }
 function drawBossZones(camX, camY){
@@ -5594,6 +5678,8 @@ function moveMobToward(m, tx, ty, sp, dt){
 function mobMeleeDamage(m, tgt, tIsPlayer){
   var dmg = Math.round((m.dmg || (4 + m.level * 1.2)) * rnd(0.92, 1.08));
   if (tIsPlayer){
+    var __md = Math.hypot(px - m.x, py - m.y);
+    if (m.boss && __md > 2.6) return 0;   // v174：首领近身距离校验，出范围不再被近战打到
     dmg = mobHitPlayer(m, dmg);
     dmg = applyShield(dmg);
     if (myPassive) addSkillExp(myPassive.id, 1);
@@ -5693,6 +5779,7 @@ function updateMobs(dt){
         continue;
       }
     }
+    if (m.raid){ raidBossTick(m, dt); if (m.stun > 0 || m.channel) continue; }
     if (m.boss && updateBossCast(m, dt)) continue;
 
     // 离人物 26 格外的怪不跑 AI（数量大时的性能关键），脱战的仍要归位
@@ -5713,7 +5800,7 @@ function updateMobs(dt){
     // 找 4 格内最近的目标（人物或召唤兽）
     if (m.provoked > 0) m.provoked -= dt;
     if (m.tauntT > 0) m.tauntT -= dt;
-    var passiveNow = (m.passive && m.provoked <= 0);
+    var passiveNow = (m.passive && m.provoked <= 0 && !m.raid);
     var tgt = null, td = m.hunter ? 60 : (m.aggroR || AGGRO_R), tIsPlayer = false;
     if (!passiveNow && !isSafe(px, py)){
       var dp = Math.hypot(px - m.x, py - m.y);
@@ -5775,7 +5862,7 @@ function updateMobs(dt){
       }
       if (rangedHere && inShoot && m.shotCd <= 0 && m.atkCd <= 0){
         mobShoot(m, tgt, tIsPlayer);
-      } else if (!tooClose && m.atkCd <= 0 && td <= atkR + 2.6){
+      } else if (!tooClose && m.atkCd <= 0 && td <= atkR + (m.boss ? 1.4 : 2.6)){
         m.atkCd = 1.5;
         if (td <= atkR + 0.02) mobMeleeDamage(m, tgt, tIsPlayer);      // 已经贴身：直接打
         else mobLungeStart(m, tgt, tIsPlayer);                        // v140：先撞到身上再弹回
@@ -5903,7 +5990,7 @@ function onPlayerDeath(){
   if (typeof bossZones !== 'undefined') bossZones.length = 0;
   mobShots.length = 0;
   addFx('summon', px, py, 0.7, '#ffffff');
-  if (towerMode) exitTower();
+  if (raidMode) exitRaid(); else if (towerMode) exitTower();
   toast('你被击败了，已在安全屋复活');
   updateHud();
 }
@@ -5964,7 +6051,7 @@ function petSafeSpot(spread){
     var tx = px + Math.cos(ang) * sp, ty = py + Math.sin(ang) * sp * 0.85;
     var cx = Math.round(tx), cy = Math.round(ty);
     if (!walkableCell(cx, cy)) continue;
-    if (towerMode && !inTowerRoom(cx, cy)) continue;
+    if ((towerMode && !raidMode) && !inTowerRoom(cx, cy)) continue;
     return { x: tx, y: ty };
   }
   return { x: px, y: py };
@@ -5981,7 +6068,7 @@ function petsToOwner(spread){
       var tx = px + Math.cos(ang) * sp, ty = py + Math.sin(ang) * sp * 0.8;
       var cx = Math.round(tx), cy = Math.round(ty);
       if (!walkableCell(cx, cy)) continue;
-      if (towerMode && !inTowerRoom(cx, cy)) continue;
+      if ((towerMode && !raidMode) && !inTowerRoom(cx, cy)) continue;
       p.x = tx; p.y = ty; ok = true;
     }
     if (!ok){ p.x = px; p.y = py; }
@@ -6050,7 +6137,7 @@ function updatePets(dt){
 
     // v153：站在不可走的地方（塔外 / 水 / 障碍）就立刻回到主人身边，防止卡死
     var pcx = Math.round(p.x), pcy = Math.round(p.y);
-    if (!walkableCell(pcx, pcy) || (towerMode && !inTowerRoom(pcx, pcy))){
+    if (!walkableCell(pcx, pcy) || ((towerMode && !raidMode) && !inTowerRoom(pcx, pcy))){
       petsToOwner(1.2);
       addFx('summon', p.x, p.y, 0.4, '#8fd6ff');
       p.cd = 0.6;
@@ -6220,7 +6307,13 @@ function addFx(type, x, y, dur, color){
 /* ================= 战斗 ================= */
 function killMob(m){
   m.dead = true;
+  if (m.add){
+    addFx('boom', m.x, m.y, 0.5, '#b8a89a');
+    knockPlayer(10, m.x, m.y);
+    addFloat(px, py, '爆炸击退', '#ffb0a0', 14);
+  }
   if (towerMode) towerOnKill(m);
+  if (m.raid) raidOnKill(m);
   m.respawn = m.boss ? 99999 : (m.tier >= 3 ? 14 : m.tier >= 2 ? 10 : 6);
   m.vx = 0; m.vy = 0;
   // v124：怪物等级比玩家低 40 级及以上 → 不给经验
@@ -6262,27 +6355,43 @@ function killMob(m){
       toast('药瓶已经全部集齐，本次不掉药瓶', 2200);
     }
   }
-  // 装备掉落：品质越高掉率越高；BOSS 必掉 1 件，超级 BOSS 概率是 BOSS 两倍（必掉 2 件）
-  var chance = m.boss ? (m.isSuper ? 2 : 1)
-             : m.tier >= 4 ? 0.50 : m.tier === 3 ? 0.36 : m.tier === 2 ? 0.28
-             : m.tier === 1 ? 0.20 : 0.14;
-  if (!m.boss) chance = lucky(chance);        // 幸运戒指：普通怪装备掉率翻倍
-  var nDrop = Math.floor(chance) + (Math.random() < (chance - Math.floor(chance)) ? 1 : 0);
-  for (var dz = 0; dz < nDrop; dz++){
-    var band = BIOMES[mapIndex];
-    var ilv = towerMode ? Math.max(1, m.level + (m.boss ? 3 : ri(-2, 2)))
-                        : Math.max(band.lv0, Math.min(band.lv1, m.level + (m.boss ? 3 : ri(-2, 2))));
-    var br = null;
-    if (m.boss){
-      var rrb = Math.random();
-      br = m.isSuper
-        ? (rrb < 0.30 ? RARITY[4] : rrb < 0.62 ? RARITY[5] : rrb < 0.88 ? RARITY[6] : RARITY[7])
-        : (rrb < 0.45 ? RARITY[3] : rrb < 0.75 ? RARITY[4] : rrb < 0.93 ? RARITY[5] :
-           rrb < 0.99 ? RARITY[6] : RARITY[7]);
+  if (m.raid){
+    // v169：副本首领每次掉 10 件；210 真熔火 1%、205 熔火之心 2%（每个首领只判定一次，至多 1 件超神）；出超神后其余 9 件为 200 级逆天装
+    var RAID_DROP_N = 10;
+    var rroll = Math.random();
+    var superKind = rroll < 0.01 ? 'raid' : (rroll < 0.03 ? 'super' : null);
+    for (var dz2 = 0; dz2 < RAID_DROP_N; dz2++){
+      var rit;
+      if (dz2 === 0 && superKind === 'raid'){ rit = makeRaidItem(); }
+      else if (dz2 === 0 && superKind === 'super'){ rit = makeSuperItem(); }
+      else { rit = makeItem(RARITY[7], 200); }
+      dropGround(m.x, m.y, rit);
+      if (rit.super) toast('★★ 副本超神器：' + rit.name + ' Lv.' + rit.level, 3600);
+      else toast('★ 副本掉落：' + rit.name + ' Lv.' + rit.level + '（逆天）', 2200);
     }
-    var it = makeItem(br, ilv);
-    dropGround(m.x, m.y, it);
-    toast(it.name + ' Lv.' + it.level + '（' + RARITY[it.rarity].name + '）掉在地上，靠近自动拾取');
+  } else {
+    // 装备掉落：品质越高掉率越高；BOSS 必掉 1 件，超级 BOSS 概率是 BOSS 两倍（必掉 2 件）
+    var chance = m.boss ? (m.isSuper ? 2 : 1)
+               : m.tier >= 4 ? 0.50 : m.tier === 3 ? 0.36 : m.tier === 2 ? 0.28
+               : m.tier === 1 ? 0.20 : 0.14;
+    if (!m.boss) chance = lucky(chance);        // 幸运戒指：普通怪装备掉率翻倍
+    var nDrop = Math.floor(chance) + (Math.random() < (chance - Math.floor(chance)) ? 1 : 0);
+    for (var dz = 0; dz < nDrop; dz++){
+      var band = BIOMES[mapIndex];
+      var ilv = towerMode ? Math.max(1, m.level + (m.boss ? 3 : ri(-2, 2)))
+                          : Math.max(band.lv0, Math.min(band.lv1, m.level + (m.boss ? 3 : ri(-2, 2))));
+      var br = null;
+      if (m.boss){
+        var rrb = Math.random();
+        br = m.isSuper
+          ? (rrb < 0.30 ? RARITY[4] : rrb < 0.62 ? RARITY[5] : rrb < 0.88 ? RARITY[6] : RARITY[7])
+          : (rrb < 0.45 ? RARITY[3] : rrb < 0.75 ? RARITY[4] : rrb < 0.93 ? RARITY[5] :
+             rrb < 0.99 ? RARITY[6] : RARITY[7]);
+      }
+      var it = makeItem(br, ilv);
+      dropGround(m.x, m.y, it);
+      toast(it.name + ' Lv.' + it.level + '（' + RARITY[it.rarity].name + '）掉在地上，靠近自动拾取');
+    }
   }
   // 神器掉落：只有超级 BOSS 掉落，3%
   var artPoolNow = artDropPoolAll();
@@ -6305,12 +6414,12 @@ function killMob(m){
   // 鞭尸戒指：1% 额外掉落更好的装备
   if (artHas('bian') && Math.random() * 100 < ART_P.corpse) corpseDrop(m);
   totalKills++; checkCostumeUnlock();
-  if (!m.boss && !towerMode) bumpKillTier(m.tier || 0);
+  if (!m.boss && !towerMode && !raidMode) bumpKillTier(m.tier || 0);
   // 击杀计数：任意颜色累计 50 只 → BOSS；击杀 10 只 BOSS → 超级 BOSS
-  if (!m.boss) killCount[mapIndex] = (killCount[mapIndex] || 0) + 1;
-  else bossKilled[mapIndex] = (bossKilled[mapIndex] || 0) + 1;
+  if (!m.boss && !raidMode) killCount[mapIndex] = (killCount[mapIndex] || 0) + 1;
+  else if (m.boss && !raidMode) bossKilled[mapIndex] = (bossKilled[mapIndex] || 0) + 1;
   // v78：场上还有 BOSS 也继续刷，击杀计数照常累计
-  if (!towerMode){
+  if (!towerMode && !raidMode){
     if ((bossKilled[mapIndex] || 0) >= SUPER_NEED){
       bossKilled[mapIndex] = 0;
       killCount[mapIndex] = 0;
@@ -6356,6 +6465,7 @@ function basicAtkColor(){
   return '#fff3c4';
 }
 function doAttack(m){
+  if (player.fearT > 0) return;
   if (foeBlocked(m)){ toast('安全屋内无法攻击墙外的怪物'); return; }
   atkCd = attackInterval();
   swingT = 0.2;
@@ -6373,7 +6483,7 @@ function doAttack(m){
                  color: basicAtkColor(), phys: !isMag, crit: crit });
     return;
   }
-  dmg = hitFor(m, Math.max(1, dmg));
+  dmg = hitFor(m, Math.max(1, dmg), true);
   m.hp -= dmg; m.hit = 0.16;
   sfx('hit');
   stealOn('phys', dmg);
@@ -6402,6 +6512,7 @@ function useSkill(idx, quiet){
   var sk = SKILL_LIB[stt.id];
   if (!sk) return;
   if (casting){ return; }
+  if (skillGcd > 0) return;   // v177：技能公共冷却 0.8s
   if (cdState[sk.id] > 0){ if (!quiet) toast(sk.name + ' 冷却中'); return; }
   if (player.mp < skillMpCost(sk)){ if (!quiet) toast('魔法值不足'); return; }
 
@@ -6438,6 +6549,14 @@ function useSkill(idx, quiet){
     if (foeBlocked(cg)){ if (!quiet) toast('安全屋内无法攻击墙外的怪物'); return; }
     targetMob = cg;
   }
+  if (sk.kind === 'aoe' && clsIsMagic(classKey)){
+    var at = targetMob;
+    if (!at || at.dead) at = nearestMob(8);
+    if (!at){ if (!quiet) toast('附近没有目标'); return; }
+    if (foeBlocked(at)){ if (!quiet) toast('安全屋内无法攻击墙外的怪物'); return; }
+    if (Math.hypot(at.x - px, at.y - py) > 8){ if (!quiet) toast('目标太远'); return; }
+    targetMob = at;
+  }
   if (sk.kind === 'summon' && livePetCount() >= PET_MAX){
     if (!quiet) toast('召唤兽已达上限 ' + PET_MAX + ' 只');
     return;
@@ -6445,10 +6564,12 @@ function useSkill(idx, quiet){
 
   if (sk.cast && sk.cast > 0){
     casting = { sk: sk, t: castTimeOf(sk), total: castTimeOf(sk) };
+    skillGcd = 0.8;
     addFloat(px, py - 0.4, sk.name, sk.color, 12);
   } else {
     executeSkill(sk);
   }
+  skillGcd = 0.8;
 }
 var sealDepth = 0;
 function hasSkillId(id){
@@ -6500,6 +6621,7 @@ function skCastFx(sk, x, y){
   fx.push({ type:'glyph', x: x, y: y - 0.55, t: 0, dur: 0.62, color: col, txt: sk.icon || '✦' });
 }
 function executeSkill(sk){
+  if (player.fearT > 0){ toast('恐惧中，无法施法', 1200); return; }
   player.mp -= skillMpCost(sk);
   cdState[sk.id] = skillCd(sk);
   addSkillExp(sk.id, 1);              // 每次施法 +1 熟练度
@@ -6704,12 +6826,21 @@ function execSkillEffect(sk){
     return;
   }
   if (sk.kind === 'aoe'){
-    addFx(sk.id === 'bing' ? 'ice' : 'slash', px, py, 0.5, sk.color);
+    var aoeMagic = clsIsMagic(classKey);
+    var aox = px, aoy = py;
+    if (aoeMagic){
+      var aat = targetMob;
+      if (!aat || aat.dead) aat = nearestMob(8);
+      if (!aat){ toast('附近没有目标'); return; }
+      if (Math.hypot(aat.x - px, aat.y - py) > 8){ toast('目标太远'); return; }
+      aox = aat.x; aoy = aat.y; targetMob = aat;
+    }
+    addFx(sk.id === 'bing' ? 'ice' : 'slash', aox, aoy, 0.5, sk.color);
     var n = 0;
     for (var i = 0; i < mobs.length; i++){
       var m = mobs[i];
       if (m.dead) continue;
-      if (Math.hypot(m.x - px, m.y - py) > sk.radius) continue;
+      if (Math.hypot(m.x - aox, m.y - aoy) > sk.radius) continue;
       if (foeBlocked(m)) continue;
       var isMagic = clsIsMagic(classKey);
       var base = isMagic ? magicPower() * (1 + stats.magicDamage / 100) * attrDmgMul('magic')
@@ -6750,6 +6881,7 @@ function execSkillEffect(sk){
       d6 = hitFor(mm6, d6);
       mm6.hp -= d6; mm6.hit = 0.2;
       mm6.stun = sstun;
+      if (mm6.castT > 0) cancelCast(mm6);
       stealOn('phys', d6);
       addFloat(mm6.x, mm6.y, d6, sk.color, 17);
       addFloat(mm6.x, mm6.y - 0.5, '眩晕', '#c9d8ff', 12);
@@ -6923,6 +7055,11 @@ function autoCondition(sk){
   if (sk.kind === 'heal') return player.hp < player.maxHp * 0.75;
   if (sk.kind === 'summon') return livePetCount() < PET_MAX;
   if (sk.kind === 'aoe'){
+    if (clsIsMagic(classKey)){
+      var at2 = targetMob;
+      if (!at2 || at2.dead) at2 = nearestMob(8);
+      return !!(at2 && Math.hypot(at2.x - px, at2.y - py) <= 8);
+    }
     var n = 0;
     for (var i = 0; i < mobs.length; i++){
       var m = mobs[i];
@@ -6971,6 +7108,13 @@ function updateAutoSkills(){
     useSkill(i, true);
     break;
   }
+}
+// v176：副本内主角自动锁定最近敌人并战斗（不触发巡逻/捡物/回城等挂机行为）
+function raidCombatAuto(){
+  if (!raidMode || !started || player.fearT > 0 || casting) return;
+  var t = targetMob;
+  if (!t || t.dead) t = nearestMob(16);
+  if (t && !t.dead) targetMob = t;
 }
 
 function useUltimate(){
@@ -7077,7 +7221,10 @@ function screenToWorld(clientX, clientY){
 /* 安全屋 NPC：左键点击交互（走到跟前后自动打开面板） */
 var pendingNpc = null;
 function npcPoints(){
-  if (towerMode) return [{ kind:'tower', x: TOWER_NPC.x, y: TOWER_NPC.y }];
+  if (raidMode) return [];
+  if (towerMode) return towerFloor === 0
+      ? [{ kind:'tower', x: TOWER_NPC.x, y: TOWER_NPC.y }, { kind:'raidgate', x: TOWER_NPC.x + 3, y: TOWER_NPC.y }]
+      : [{ kind:'tower', x: TOWER_NPC.x, y: TOWER_NPC.y }];
   return [{ kind:'shop',  x: NPC.x,      y: NPC.y },
           { kind:'stash', x: KEEPER.x,   y: KEEPER.y },
           { kind:'save',  x: SAVE_NPC.x, y: SAVE_NPC.y },
@@ -7110,6 +7257,7 @@ function openNpcByKind(kind){
   if (kind === 'help'){ openGuide(); return; }
   if (kind === 'lottery'){ openLottery(); return; }
   if (kind === 'bestiary'){ openBestiary(); return; }
+  if (kind === 'raidgate'){ enterRaid(); return; }
   if (kind === 'towergate'){                       // v136：传送门只负责传送进塔（大厅），选层找塔灵
     if (towerMode){ toast('已经在通天塔里了', 1800); return; }
     sfx('teleport');
@@ -7126,6 +7274,7 @@ function cvTap(clientX, clientY){
   var np = npcAt(w.x, w.y);
   if (np){
     targetMob = null;
+    if (np.kind === 'raidgate'){ pendingNpc = null; moveTarget = null; enterRaid(); return; }
     if (np.kind === 'towergate'){                 // v138：传送门点击即交互，不需要靠近
       pendingNpc = null; moveTarget = null; openNpcByKind('towergate'); return;
     }
@@ -8616,6 +8765,8 @@ function renderStatSheet(){
   if (ownerIsAlly()){ el.innerHTML = allyStatHtml(party[panelOwner]); return; }
   var A = attrTotals(), st = stats || {};
   var phys = !clsIsMagic(classKey);
+  var lifted = player.level > LEVEL_SOFT_CAP;
+  var capNote = function(c){ return lifted ? '上限已解除' : c; };
   var row = function(name, val, note){
     return '<div class="psRow"><b>' + name + '</b><span>' + val + '</span>' +
            (note ? '<i>' + note + '</i>' : '') + '</div>';
@@ -8634,16 +8785,16 @@ function renderStatSheet(){
                                : ('+ ' + Math.round(skAttr('magic'))),
            phys ? ('力量 ×' + SK_ATTR.physStr + '　敏捷 ×' + SK_ATTR.physAgi)
                 : ('智力 ×' + SK_ATTR.magInt + '　敏捷 ×' + SK_ATTR.magAgi));
-  h += row('攻击伤害', '+' + fmtStat(st.atkDamage || 0) + '%', '上限 200%');
-  h += row('魔法伤害', '+' + fmtStat(st.magicDamage || 0) + '%', '上限 200%');
-  h += row('暴击率', playerCritRate().toFixed(1) + '%', '上限 50%');
+  h += row('攻击伤害', '+' + fmtStat(st.atkDamage || 0) + '%', capNote('上限 200%'));
+  h += row('魔法伤害', '+' + fmtStat(st.magicDamage || 0) + '%', capNote('上限 200%'));
+  h += row('暴击率', playerCritRate().toFixed(1) + '%', capNote('上限 50%'));
   h += row('暴击伤害', '+' + fmtStat(st.critDmg || 0) + '%', '暴击 ' + critMul().toFixed(2) + ' 倍');
   h += row('生命值', Math.round(player.maxHp), '当前 ' + Math.round(player.hp));
   h += row('魔法值', Math.round(player.maxMp), '当前 ' + Math.round(player.mp));
   h += row('物防 / 魔防', Math.round(st.pdef || 0) + ' / ' + Math.round(st.mdef || 0));
-  h += row('攻击速度', '+' + fmtStat(st.atkSpeed || 0) + '%', '上限 200%');
-  h += row('施法速度', '+' + fmtStat(st.castSpeed || 0) + '%', '上限 200%');
-  h += row('移动速度', '+' + fmtStat(st.moveSpeed || 0) + '%', '上限 50%');
+  h += row('攻击速度', '+' + fmtStat(st.atkSpeed || 0) + '%', capNote('上限 200%'));
+  h += row('施法速度', '+' + fmtStat(st.castSpeed || 0) + '%', capNote('上限 200%'));
+  h += row('移动速度', '+' + fmtStat(st.moveSpeed || 0) + '%', capNote('上限 50%'));
   h += row('吸血 / 吸蓝', fmtStat(st.lifeSteal || 0) + '% / ' + fmtStat(st.manaSteal || 0) + '%');
   h += row('每秒回血 / 回蓝', fmtStat(st.hpRegen || 0) + '% / ' + fmtStat(st.mpRegen || 0) + '%');
   var db = collectBonus();
@@ -8691,7 +8842,7 @@ function renderPanel(){
        '实际攻击 ' + Math.round(atkPower() * (1 + stats.atkDamage / 100)) +
        '　实际魔法 ' + Math.round(magicPower() * (1 + stats.magicDamage / 100)) +
        '<br>' +
-       '移动速度上限 50%，其余属性上限 200%</div>';
+       (player.level > LEVEL_SOFT_CAP ? '突破后词条上限已解除' : '移动速度上限 50%，其余属性上限 200%') + '</div>';
   document.getElementById('statList').innerHTML = s;
 
   // 技能列表：显示全部已学技能，可随时上下栏（熟练度保留）
@@ -9531,6 +9682,299 @@ function exitTower(){
   styleNameEl.textContent = PAL.label;
   updateHud();
 }
+/* ================= v160：熔火之心副本（框架第一批） ================= */
+var raidMode = false, raidStep = 0, raidBoss = null, raidDone = false;
+var raidPits = {}, raidLavaT = 0;
+var RAID_ENTRY = { x: 78, y: 14 };
+var RAID_ARENAS = [];
+var RAID_BOSSES = [
+  { name: '鲁西',   col: '#ff9a8a' },
+  { name: '地狱犬', col: '#ff6a3a' },
+  { name: '基赫',   col: '#ffb24a' },
+  { name: '石头哥', col: '#b8a89a' },
+  { name: '男爵',   col: '#c07bff' },
+  { name: '沙斯',   col: '#8fd0ff' },
+  { name: '先驱者', col: '#9fe09f' },
+  { name: '焚化者', col: '#ff5a2a' },
+  { name: '管理者', col: '#d8d8d8' },
+  { name: '大洛斯', col: '#ff3a3a' }
+];
+var RAID_SKILLS = [
+  { name: '烈焰冲击', shape: 'circle', r: 3.6, cast: 2.5, mul: 2.0, color: '#ff5a2a', vfx: 'fire' },
+  { name: '熔岩喷吐', shape: 'cone',   r: 5.4, half: 0.55, cast: 2.5, mul: 1.8, color: '#ff7a22', vfx: 'fire' },
+  { name: '炎爆直线', shape: 'beam',   len: 10, w: 2.4, cast: 2.5, mul: 1.9, color: '#ffb24a', vfx: 'fire' }
+];
+function raidKey(x, y){ return Math.round(y) * 1000 + Math.round(x); }
+function genRaidMap(){
+  collectItems = [];
+  RAID_ARENAS = []; raidPits = {};
+  for (var y = 0; y < MAPH; y++){ var row = []; for (var x = 0; x < MAPW; x++) row.push(T_LAVA); map.push(row); }
+  // v173：三列蛇形布局，场地半径 14，首领间距加大、道路拉长
+  var COORDS = [
+    { x: 28,  y: 20 }, { x: 28,  y: 55 }, { x: 28,  y: 90 }, { x: 28,  y: 125 },
+    { x: 78,  y: 125 }, { x: 78,  y: 90 }, { x: 78,  y: 55 }, { x: 78,  y: 20 },
+    { x: 128, y: 20 }, { x: 128, y: 55 }
+  ];
+  var pts = [{ x: RAID_ENTRY.x, y: RAID_ENTRY.y }];
+  for (var i = 0; i < COORDS.length; i++){
+    pts.push({ x: COORDS[i].x, y: COORDS[i].y });
+    RAID_ARENAS.push({ x: COORDS[i].x, y: COORDS[i].y, r: 14 });
+  }
+  function stone(cx, cy){ if (cx < 1 || cy < 1 || cx > MAPW - 2 || cy > MAPH - 2) return; map[cy][cx] = T_STONE; }
+  for (var a = 0; a < RAID_ARENAS.length; a++){
+    var A = RAID_ARENAS[a];
+    for (var dy = -A.r; dy <= A.r; dy++) for (var dx = -A.r; dx <= A.r; dx++){
+      if (dx * dx + dy * dy <= A.r * A.r) stone(A.x + dx, A.y + dy);
+    }
+  }
+  for (var s = 1; s < pts.length; s++){
+    var A2 = pts[s - 1], B2 = pts[s], d = Math.hypot(B2.x - A2.x, B2.y - A2.y), n = Math.max(1, Math.ceil(d));
+    for (var k = 0; k <= n; k++){
+      var x = A2.x + (B2.x - A2.x) * k / n, y = A2.y + (B2.y - A2.y) * k / n;
+      for (var ox = -3; ox <= 3; ox++) for (var oy = -3; oy <= 3; oy++){
+        if (ox * ox + oy * oy <= 9) stone(Math.round(x) + ox, Math.round(y) + oy);
+      }
+    }
+  }
+  var cand = [];
+  for (var y2 = 1; y2 < MAPH - 1; y2++) for (var x2 = 1; x2 < MAPW - 1; x2++){
+    if (map[y2][x2] !== T_STONE) continue;
+    var near = false;
+    for (var a2 = 0; a2 < RAID_ARENAS.length; a2++){
+      if (Math.hypot(x2 - RAID_ARENAS[a2].x, y2 - RAID_ARENAS[a2].y) < RAID_ARENAS[a2].r + 1.5){ near = true; break; }
+    }
+    if (!near) cand.push({ x: x2, y: y2 });
+  }
+  for (var p = 0; p < 10 && cand.length; p++){
+    var c = cand[ri(0, cand.length - 1)];
+    raidPits[raidKey(c.x, c.y)] = 1;
+  }
+}
+function raidMob(i){
+  var d = RAID_BOSSES[i], A = RAID_ARENAS[i];
+  var m = { x: A.x, y: A.y, hx: A.x, hy: A.y, level: Math.max(1, player.level + 5), vx: 0, vy: 0,
+    t: 1, phase: Math.random() * 6, hit: 0, atkCd: 0, focusPlayer: false, aggro: true, returning: false,
+    dead: false, respawn: 99999, name: d.name, arch: 'boss', col: d.col, boss: true, isSuper: true,
+    hunter: false, aggroR: 200, chase: true, raid: true, raidIdx: i, skCd: 2.5, castT: 0, castSkill: null,
+    cd1: 2, cd2: 2, cd3: 2, shieldT: 0, reflectT: 0, enrageT: 0, channel: null, add: false };
+  mobStats(m, m.level, 7);
+  m.maxHp = Math.round(m.maxHp * 100); m.hp = m.maxHp;   // v175：首领血量 ×100
+  m.dmg = Math.round(m.dmg * 10);
+  m.def = Math.round(m.def * 20);                        // v175：物防 ×20
+  m.mdef = m.def;                                        // v175：魔防 ×20
+  m.passive = false; m.provoked = 999;                   // 首领主动攻击，不等被打
+  return m;
+}
+function spawnRaidMobs(){
+  mobs = [];
+  var m = raidMob(raidStep);
+  mobs.push(m); raidBoss = m;
+  addFx('summon', m.x, m.y, 0.9, m.col);
+  addFloat(m.x, m.y - 1.8, '⚔ ' + m.name, m.col, 18);
+}
+function raidOnKill(m){
+  raidStep++;
+  if (raidStep < RAID_BOSSES.length){
+    var n = raidMob(raidStep); mobs.push(n); raidBoss = n;
+    addFx('summon', n.x, n.y, 0.9, RAID_BOSSES[raidStep].col);
+    toast('🔥 下一首领：' + n.name, 2600);
+  } else {
+    raidDone = true;
+    towerPortal = { x: RAID_ARENAS[9].x, y: RAID_ARENAS[9].y };
+    addFloat(RAID_ARENAS[9].x, RAID_ARENAS[9].y - 1, '副本通关 · 漩涡出口', '#bff0ff', 18);
+    toast('★ 熔火之心 10 首领全部击败！漩涡出口已开启', 3600);
+  }
+  updateHud();
+}
+function cancelCast(m){
+  if (m.castT > 0){
+    m.castT = 0; m.castSkill = null;
+    m.skCd = Math.max(m.skCd, 3);
+    addFloat(m.x, m.y - 1.5, '读条被打断', '#ff8a7a', 14);
+  }
+  for (var i = bossZones.length - 1; i >= 0; i--){ if (bossZones[i].m === m) bossZones.splice(i, 1); }
+}
+function enterRaid(){
+  if (player.level < 205){ toast('等级不足：熔火之心需达到 205 级方可进入', 2800); return false; }
+  setHang(false, true);            // v175：副本内禁止挂机
+  raidMode = true; towerMode = true; raidStep = 0; raidDone = false; raidBoss = null;
+  closeTower(); closePortal();
+  genMap(); clearGroundItems(true); spawnMobs(); resetTowerScene();
+  px = RAID_ENTRY.x; py = RAID_ENTRY.y;
+  player.fearT = 0; player.curseT = 0; raidGrounds.length = 0; bossZones.length = 0;
+  for (var ai = 0; ai < party.length; ai++){ party[ai].charmT = 0; }
+  for (var i = 0; i < party.length; i++){
+    var s = allySafeSpot(px + (i ? 1.2 : -1.2), py - 0.6, 1.5);
+    party[i].x = s.x; party[i].y = s.y; party[i].vx = 0; party[i].vy = 0;
+  }
+  petsToOwner(1.2);
+  portalCool = 2.5; towerCool = 2.5;
+  sfx('teleport'); musicPlay(-1, true);
+  styleNameEl.textContent = '熔火之心';
+  toast('🔥 熔火之心：沿漩涡路依次击败 10 个首领', 2800);
+  updateHud(); if (panelOpen) renderPanel();
+}
+function exitRaid(){ raidMode = false; enterTower(0); }
+
+/* v162：副本首领专属机制 */
+var raidGrounds = [];
+function knockPlayer(dist, fx, fy){
+  var dx = px - fx, dy = py - fy, dl = Math.hypot(dx, dy) || 1;
+  var nx = px + dx / dl * dist, ny = py + dy / dl * dist;
+  if (walkableCell(Math.round(nx), Math.round(ny))){ px = nx; py = ny; }
+  addFx('wind', px, py, 0.4, '#ffb0a0');
+}
+function drawRaidGrounds(camX, camY){
+  for (var i = 0; i < raidGrounds.length; i++){
+    var g = raidGrounds[i];
+    var gx = isoX(g.x, g.y) - camX, gy = isoY(g.x, g.y) - camY;
+    var R = g.r * TW / 2;
+    ctx.save();
+    ctx.fillStyle = hexA(g.color, 0.16 + 0.08 * Math.sin(g.t * 10));
+    ctx.beginPath(); ctx.ellipse(gx, gy, R, R * (TH / TW), 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = hexA(g.color, 0.7); ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+function raidRain(x, y, r, dur){
+  raidGrounds.push({ x: x, y: y, r: r, t: 0, dur: dur, acc: 0, color: '#ff7a22' });
+  addFx('fire', x, y, 0.6, '#ff7a22');
+}
+var RAID_CH_SK = {
+  breath: { name: '烈焰吐息', shape: 'cone', r: 7, half: 0.7, color: '#ff6a3a', vfx: 'fire' },
+  nova:   { name: '火焰新星', shape: 'circle', r: 10, color: '#ff5a2a', vfx: 'fire' },
+  shield: { name: '免伤护盾', shape: 'circle', r: 2.6, color: '#8fd0ff', vfx: 'ice' },
+  heal:   { name: '黑暗治疗', shape: 'circle', r: 2.6, color: '#9fe09f', vfx: 'holy' },
+  beam:   { name: '炎爆术', shape: 'beam', len: 11, w: 2.8, color: '#ff5a2a', vfx: 'fire' },
+  knock:  { name: '碎石击退', shape: 'circle', r: 6, color: '#b8a89a', vfx: 'fire' }
+};
+function startRaidChannel(m, kind, dur){
+  var sk = Object.assign({}, RAID_CH_SK[kind]); sk.cast = dur;
+  var ang = Math.atan2(py - m.y, px - m.x);
+  var z = { m: m, sk: sk, x: m.x, y: m.y, ang: ang, t: 0, dur: dur, fired: false, raid: true };
+  bossZones.push(z);
+  m.channel = { kind: kind, t: dur, dur: dur, zone: z };
+  addFx('summon', m.x, m.y, dur, sk.color);
+}
+function finishRaidChannel(m){
+  var ch = m.channel; m.channel = null; m.skCd = 6;
+  var z = ch.zone;
+  var safe = isSafe(px, py);
+  var hit = !safe && z && bossZoneHit(z, px, py);
+  if (ch.kind === 'breath'){
+    if (hit){
+      var b3 = Math.max(1, Math.round(player.maxHp / 3));
+      player.hp -= b3; addFloat(px, py, '吐息 -' + b3, '#ff6a3a', 18);
+      if (player.hp <= 0) onPlayerDeath();
+    }
+  } else if (ch.kind === 'nova'){
+    if (hit){
+      var dn = Math.hypot(px - m.x, py - m.y);
+      if (dn <= (z.sk.r || 10) + 0.5){
+        player.hp = 0; addFloat(px, py, '火焰新星 · 秒杀', '#ff3a12', 20); onPlayerDeath();
+      } else { addFloat(px, py, '已脱离新星范围', '#7fe09a', 13); }
+    } else { addFloat(px, py, '已脱离新星范围', '#7fe09a', 13); }
+  } else if (ch.kind === 'shield'){
+    m.shieldT = 8; addFloat(m.x, m.y - 1.4, '免伤护盾 50%', '#8fd0ff', 15);
+  } else if (ch.kind === 'heal'){
+    m.hp = m.maxHp; addFloat(m.x, m.y - 1.4, '黑暗治疗 · 回满', '#9fe09f', 16);
+  } else if (ch.kind === 'beam'){
+    if (hit){
+      var half = Math.max(1, Math.round(player.maxHp / 2));
+      player.hp -= half; addFloat(px, py, '炎爆 -' + half, '#ff5a2a', 18);
+      if (player.hp <= 0) onPlayerDeath();
+    }
+  } else if (ch.kind === 'knock'){
+    if (hit){ knockPlayer(10, m.x, m.y); addFloat(px, py, '碎石击退', '#b8a89a', 16); }
+  }
+}
+function raidAddMinion(m){
+  var a = Math.random() * 6.28, sx = m.x + Math.cos(a) * 2, sy = m.y + Math.sin(a) * 2;
+  var n = { x: sx, y: sy, hx: sx, hy: sy, level: m.level, vx: 0, vy: 0, t: 1, phase: 0, hit: 0,
+    atkCd: 0, focusPlayer: false, aggro: true, returning: false, dead: false, respawn: 99999,
+    name: '石头小弟', arch: 'melee', col: '#b8a89a', boss: false, isSuper: false, hunter: false,
+    aggroR: 200, chase: true, add: true, parent: m, skCd: 3, castT: 0, castSkill: null };
+  mobStats(n, n.level, 2);
+  mobs.push(n);
+}
+function raidBossTick(m, dt){
+  if (m.stun > 0){
+    if (m.channel){ m.channel = null; m.skCd = Math.max(m.skCd, 3); for (var zi = bossZones.length - 1; zi >= 0; zi--){ if (bossZones[zi].m === m) bossZones.splice(zi, 1); } addFloat(m.x, m.y - 1.5, '读条被打断', '#ff8a7a', 14); }
+    return;
+  }
+  if (m.shieldT > 0) m.shieldT -= dt;
+  if (m.reflectT > 0) m.reflectT -= dt;
+  if (m.enrageT > 0) m.enrageT -= dt;
+  if (m.channel){
+    m.channel.t -= dt;
+    if (m.channel.t <= 0) finishRaidChannel(m);
+    return;
+  }
+  if (m.cd1 > 0) m.cd1 -= dt;
+  if (m.cd2 > 0) m.cd2 -= dt;
+  if (m.cd3 > 0) m.cd3 -= dt;
+  if (isSafe(px, py)) return;
+  var idx = m.raidIdx;
+  if (idx === 0){                                   // 鲁西
+    if (m.cd1 <= 0 && party.some(function(a){return !a.dead;})){
+      m.cd1 = 10;
+      var tgt = party.filter(function(a){return !a.dead;})[0];
+      tgt.charmT = 5; addFloat(tgt.x, tgt.y - 1, '被控制', '#ff9a8a', 14);
+      toast('鲁西 控制了 ' + allyDef(tgt.cls).name + '，正在攻击你！', 2400);
+    }
+    if (m.cd2 <= 0){ m.cd2 = 15; player.curseT = 10; addFloat(px, py, '诅咒 · 耗蓝×5', '#c07bff', 15); }
+  } else if (idx === 1){                            // 地狱犬
+    if (m.cd1 <= 0){ m.cd1 = 15; player.fearT = 3; addFloat(px, py, '恐惧', '#c07bff', 16); }
+    if (m.cd2 <= 0){ m.cd2 = 20; m.enrageT = 20; m.dmg = Math.round(m.dmg * 1.3); addFloat(m.x, m.y - 1.4, '狂暴', '#ff6a3a', 16); }
+    if (m.cd3 <= 0){ m.cd3 = 10; startRaidChannel(m, 'breath', 2.5); }
+  } else if (idx === 2){                            // 基赫 · 火雨
+    if (m.cd1 <= 0){ m.cd1 = 5; raidRain(px, py, 2.2, 3); }
+  } else if (idx === 3){                            // 石头哥 · 召唤小弟 + 碎石击退（读条）
+    if (m.cd1 <= 0 && mobs.filter(function(o){return o.add && !o.dead;}).length < 3){
+      m.cd1 = 5; raidAddMinion(m);
+    }
+    if (m.cd2 <= 0){ m.cd2 = 12; startRaidChannel(m, 'knock', 2.5); }
+  } else if (idx === 4){                            // 男爵 · 火焰新星
+    if (m.cd1 <= 0){ m.cd1 = 15; startRaidChannel(m, 'nova', 2.5); }
+  } else if (idx === 5){                            // 沙斯 · 免伤护盾（可打断）
+    if (m.cd1 <= 0){ m.cd1 = 15; startRaidChannel(m, 'shield', 3); }
+  } else if (idx === 6){                            // 先驱者 · 黑暗治疗（可打断）
+    if (m.cd1 <= 0){ m.cd1 = 15; startRaidChannel(m, 'heal', 3); }
+  } else if (idx === 7){                            // 焚化者 · 炎爆术
+    if (m.cd1 <= 0){ m.cd1 = 5; startRaidChannel(m, 'beam', 2); }
+  } else if (idx === 8){                            // 管理者 · 反魔法护盾
+    if (m.cd1 <= 0){ m.cd1 = 10; m.reflectT = 3; addFloat(m.x, m.y - 1.4, '反魔盾 3 秒', '#d8d8d8', 15); }
+  } else if (idx === 9){                            // 大洛斯
+    if (m.cd1 <= 0){ m.cd1 = 8; knockPlayer(10, m.x, m.y); }
+    if (m.cd2 <= 0){ m.cd2 = 18; raidRain(px, py, 2.6, 3); }
+    if (m.cd3 <= 0){ m.cd3 = 25; player.fearT = 3; addFloat(px, py, '恐惧', '#c07bff', 16); }
+  }
+}
+function raidTick(dt){
+  if (player.fearT > 0){
+    player.fearT -= dt;
+    if (Math.random() < dt * 1.5){
+      var fa = Math.random() * 6.28, fx = Math.round(px + Math.cos(fa) * 3), fy = Math.round(py + Math.sin(fa) * 3);
+      if (walkableCell(fx, fy)) moveTarget = { x: fx, y: fy };
+    }
+  }
+  if (player.curseT > 0) player.curseT -= dt;
+  for (var i = raidGrounds.length - 1; i >= 0; i--){
+    var g = raidGrounds[i]; g.t += dt; g.acc += dt;
+    if (g.acc >= 1){
+      g.acc -= 1;
+      if (Math.hypot(px - g.x, py - g.y) <= g.r){
+        var pd = Math.max(1, Math.round(player.maxHp / 3));
+        player.hp -= pd; addFloat(px, py, '火雨 -' + pd, g.color, 14);
+        if (player.hp <= 0) onPlayerDeath();
+      }
+    }
+    if (g.t >= g.dur) raidGrounds.splice(i, 1);
+  }
+}
+
+
 var SUPER_DROP_P = 0.003;   // v145：每累计 50 层掉超神装概率
 var towerClimb = 0;         // v144：累计爬塔层数（每 50 层给 1 突破石）
 function towerNext(){
@@ -9734,7 +10178,7 @@ function allySafeSpot(ax, ay, spread){
   function ok(x, y){
     var cx = Math.round(x), cy = Math.round(y);
     if (!walkableCell(cx, cy)) return false;
-    if (towerMode && !inTowerRoom(cx, cy)) return false;
+    if ((towerMode && !raidMode) && !inTowerRoom(cx, cy)) return false;
     return true;
   }
   if (ok(ax, ay)) return { x: ax, y: ay };
@@ -9749,9 +10193,27 @@ function updateParty(dt){
   for (var i = 0; i < party.length; i++){
     var a = party[i], def = allyDef(a.cls);
     if (a.dead) continue;
+    if (a.charmT > 0){
+      a.charmT -= dt;
+      if (a.atkCd > 0) a.atkCd -= dt;
+      var cd = Math.hypot(px - a.x, py - a.y);
+      if (cd > 1.6){
+        var cx2 = (px - a.x) / cd, cy2 = (py - a.y) / cd;
+        var nx = a.x + cx2 * 2.2 * dt, ny = a.y + cy2 * 2.2 * dt;
+        if (walkableCell(Math.round(nx), Math.round(ny))){ a.x = nx; a.y = ny; }
+      } else if (a.atkCd <= 0){
+        a.atkCd = 1.5;
+        var cdmg = Math.max(1, Math.round((a.dmg || 8) * (a.dmgBuff || 1)));
+        player.hp -= cdmg;
+        addFloat(px, py, '被控制队友 -' + cdmg, '#ff8a8a', 14);
+        addFx('slash', px, py, 0.2, '#ff8a8a');
+        if (player.hp <= 0) onPlayerDeath();
+      }
+      continue;
+    }
     // v154：队友被顶进墙体 / 甩到通天塔墙外时自动拉回
     if (!walkableCell(Math.round(a.x), Math.round(a.y)) ||
-        (towerMode && !inTowerRoom(Math.round(a.x), Math.round(a.y)))){
+        ((towerMode && !raidMode) && !inTowerRoom(Math.round(a.x), Math.round(a.y)))){
       var __gs = allySafeSpot(a.x, a.y, 1.4);
       a.x = __gs.x; a.y = __gs.y; a.vx = 0; a.vy = 0;
       if (a.dT !== undefined && a.dT < a.dDur) a.dT = a.dDur;
@@ -9835,7 +10297,7 @@ function updateParty(dt){
           petShots.push({ x: a.x, y: a.y, mob: tgt, t: 0, dur: 0.28, dmg: dmg, color: '#ffe6a8' });
           addFx('summon', a.x, a.y, 0.22, '#ffe6a8');
         } else {
-          dmg = hitFor(tgt, dmg);
+          dmg = hitFor(tgt, dmg, true);
           tgt.hp -= dmg; tgt.hit = 0.16;
           addFloat(tgt.x, tgt.y, dmg, '#ffe6a8', 13);
           addFx('slash', tgt.x, tgt.y, 0.24, '#ffe6a8');
@@ -9916,7 +10378,7 @@ function allyDoBuff(a, sk){
   addFx('summon', a.x, a.y, 0.4, (sk.color || '#b6f0c2'));
 }
 function allyHurtMob(a, m, dmg, col){
-  var d2 = hitFor(m, Math.max(1, Math.round(dmg)));
+  var d2 = hitFor(m, Math.max(1, Math.round(dmg)), true);
   m.hp -= d2; m.hit = 0.18;
   addFloat(m.x, m.y, d2, col, 14);
   // v103：装备吸血生效（单人最多回 6% 上限/次）
@@ -10389,11 +10851,12 @@ var NPC_LABEL = {
   lottery:  ['物质大转盘', '#d8b4ff'],
   bestiary: ['图鉴师 · 魔物志', '#8fd0ff'],
   towergate:['通天塔 · 传送门', '#c8b4ff'],
+  raidgate: ['🔥 熔火之心副本', '#ff7a3a'],
   tower:    ['塔灵', '#bfe8ff']
 };
 /* 每个 NPC 脚下的摊位地垫，让摊位一眼能认出来 */
 var STALL_COL = { shop: '#8a3a2a', stash: '#2f5c63', save: '#7a6428',
-                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52', forge: '#6a3a12', reforge: '#4a2a5a', help: '#1e4a3c', lottery: '#43245e', towergate: '#241a44', bestiary: '#1e3350' };
+                  exch: '#2f4a63', team: '#5a3a24', wardrobe: '#5a2a52', forge: '#6a3a12', reforge: '#4a2a5a', help: '#1e4a3c', lottery: '#43245e', towergate: '#241a44', bestiary: '#1e3350', raidgate: '#5a1a10' };
 function drawStallMat(x, y, kind, t){
   var col = STALL_COL[kind] || '#4a3a24';
   ctx.save();
@@ -11443,6 +11906,11 @@ function renderNpc(){
          '<button class="nbtn' + (can ? '' : ' dis') + '" data-buy="' + i + '">' +
          comma(price) + ' 金</button></div>';
   }
+  var sp0 = 500000, sp1 = 1000000;
+  s = '<div class="nrow"><div><b style="color:#3ad35a">超神装 · 熔火之心</b><br><span>Lv.205 · 固定满属性 · 随机部位</span></div>' +
+      '<button class="nbtn' + (player.gold >= sp0 ? '' : ' dis') + '" data-buySuper="0">' + comma(sp0) + ' 金</button></div>' +
+      '<div class="nrow"><div><b style="color:#3ad35a">超神装 · 真熔火之心</b><br><span>Lv.210 · 超神属性×1.5 · 随机部位</span></div>' +
+      '<button class="nbtn' + (player.gold >= sp1 ? '' : ' dis') + '" data-buySuper="1">' + comma(sp1) + ' 金</button></div>' + s;
   document.getElementById('npcShop').innerHTML = s;
 
   s = '';
@@ -11470,6 +11938,9 @@ function renderNpc(){
   Array.prototype.forEach.call(npcPanelEl.querySelectorAll('[data-buy]'), function(el){
     el.addEventListener('click', function(){ buyStock(parseInt(el.getAttribute('data-buy'), 10)); });
   });
+  Array.prototype.forEach.call(npcPanelEl.querySelectorAll('[data-buySuper]'), function(el){
+    el.addEventListener('click', function(){ buySuper(parseInt(el.getAttribute('data-buySuper'), 10)); });
+  });
   Array.prototype.forEach.call(npcPanelEl.querySelectorAll('[data-fix]'), function(el){
     el.addEventListener('click', function(){ repairOne(el.getAttribute('data-fix')); });
   });
@@ -11481,7 +11952,7 @@ function renderNpc(){
   var wl = sellableItems(), wg = 0;
   for (var wi = 0; wi < wl.length; wi++) wg += sellPrice(wl[wi]);
   var qcnt = sellQty(), chips = '', qs = [];
-  for (var qi = 0; qi < 8; qi++){
+  for (var qi = 0; qi < 9; qi++){
     var onQ = sellFilterOn(qi), rq = RARITY[qi];
     chips += '<div class="qchip' + (onQ ? ' on' : '') + '" data-sq="' + qi + '" style="border-color:' +
              rq.color + ';color:' + (onQ ? rq.color : '#8a94a0') + '">' + rq.name + ' ' + qcnt[qi] + '</div>';
@@ -11512,6 +11983,16 @@ function renderNpc(){
                '卖出的装备<b>无法找回</b>，确定要一键售卖吗？',
                sellAllGear);
   });
+}
+function buySuper(kind){
+  var price = kind === 1 ? 1000000 : 500000;
+  if (bag.length >= BAG_MAX){ toast('背包已满'); return; }
+  if (player.gold < price){ toast('金币不足，需要 ' + comma(price) + ' 金'); return; }
+  var it = kind === 1 ? makeRaidItem() : makeSuperItem();
+  player.gold -= price;
+  bag.push(it);
+  toast('买到 ' + it.name + '（-' + comma(price) + ' 金）');
+  renderNpc(); updateHud(); if (panelOpen) renderPanel();
 }
 function buyStock(i){
   var it = npcStock[i];
@@ -12588,6 +13069,20 @@ var townTxt = '';
 function useTownStone(){
   if (!started) return;
   if (townStone.cd > 0){ toast('回城石冷却中：' + Math.ceil(townStone.cd) + ' 秒'); return; }
+  if (raidMode){
+    townStone.cd = townStone.max;
+    raidMode = false; towerMode = false;
+    addFx('summon', px, py, 0.8, '#8fd6ff');
+    PAL = buildPal(BIOMES[mapIndex], curPalKey);
+    genMap(); clearGroundItems(true); spawnMobs();
+    px = SPAWN.x; py = SPAWN.y;
+    targetMob = null; moveTarget = null; casting = null; hangTarget = null;
+    petsToOwner(1.2);
+    addFx('summon', px, py, 0.9, '#ffffff');
+    toast('回城石：已离开熔火之心，回到安全屋', 2200);
+    updateHud();
+    return;
+  }
   if (towerMode){
     townStone.cd = townStone.max;
     exitTower();
@@ -12635,6 +13130,7 @@ if (colBtn) colBtn.addEventListener('click', function(){ if (started) toggleColl
 var autoHang = false;
 var hangBtn = document.getElementById('hangBtn');
 function setHang(on, quiet){
+  if (on && raidMode){ toast('熔火之心副本内禁止挂机', 2200); return; }
   autoHang = !!on;
   if (hangBtn){
     hangBtn.classList.toggle('on', autoHang);
@@ -13305,7 +13801,7 @@ function update(dt){
   if (towerMode){
     if (towerCool > 0) towerCool -= dt;
     if (towerPortal && !moving && portalCool <= 0 &&
-        Math.hypot(px - towerPortal.x, py - towerPortal.y) < 1.15) towerNext();
+        Math.hypot(px - towerPortal.x, py - towerPortal.y) < 1.15){ if (raidMode) exitRaid(); else towerNext(); }
     var twd = Math.hypot(px - TOWER_NPC.x, py - TOWER_NPC.y);
     if (towerOpen && twd > 4.2) closeTower();
   } else {
@@ -13374,6 +13870,20 @@ function update(dt){
     for (var pz = 0; pz < pets.length; pz++) if (pets[pz].hp < pets[pz].maxHp) pets[pz].hp = pets[pz].maxHp;
   }
 
+  if (raidMode){
+    if (raidLavaT > 0) raidLavaT -= dt;
+    var onLava = map[Math.round(py)] && map[Math.round(py)][Math.round(px)] === T_LAVA;
+    if (raidPits[raidKey(px, py)] || onLava){
+      if (raidLavaT <= 0){
+        raidLavaT = 1;
+        var pitDmg = Math.max(1, Math.round(player.maxHp / 3));
+        player.hp -= pitDmg;
+        addFloat(px, py, '熔浆 -' + pitDmg, '#ff6a3a', 16);
+        if (player.hp <= 0) onPlayerDeath();
+      }
+    }
+  }
+
   if (pAuraT > 0) pAuraT -= dt;
   if (ultT > 0){
     ultT -= dt;
@@ -13382,9 +13892,11 @@ function update(dt){
   if (regenT <= 0){
     regenT = 1;
     var rg = regenOf();
-    var hpAdd = rg.hp + player.maxHp * (stats.hpRegen || 0) / 100;
+    var baseHp = player.baseHp || player.maxHp;
+    var hpAdd = rg.hp + baseHp * (stats.hpRegen || 0) / 100;
     if (hasSkillId('wisb') && pAuraT > 0) hpAdd += 5 * skillLvMul('wisb');   // 智慧祝福光环（限时）
-    var mpAdd = rg.mp + player.maxMp * (stats.mpRegen || 0) / 100;
+    var baseMp = player.baseMp || player.maxMp;
+    var mpAdd = rg.mp + baseMp * (stats.mpRegen || 0) / 100;
     if (hasSkillId('wisb') && pAuraT > 0) mpAdd += 5 * skillLvMul('wisb');   // 智慧祝福光环：蓝量（限时）
     for (var pai = 0; pai < party.length; pai++){              // 队友智慧祝福光环
       var pao = party[pai];
@@ -13430,6 +13942,7 @@ function update(dt){
 
   refillMobs(dt);
   updateBossZones(dt);
+  raidTick(dt);
   updateSkillParts(dt);
   updateGroundItems(dt);
   updateObelisks(dt);
@@ -13441,6 +13954,7 @@ function update(dt){
   updatePetShots(dt);
   updateMobShots(dt);
   updateParty(dt);
+  raidCombatAuto();
   updatePlayer(dt);
   updateAllyRevive(dt);
   featureTick(dt);
@@ -13456,6 +13970,7 @@ function updateMobsIdle(dt){
 }
 
 function updatePlayer(dt){
+  if (skillGcd > 0) skillGcd -= dt;
   var dx = 0, dy = 0, wantMove = false;
 
   if (keys['w'] || keys['arrowup']){ dx -= 1; dy -= 1; wantMove = true; }
@@ -13469,7 +13984,7 @@ function updatePlayer(dt){
 
   if (wantMove) moveTarget = null;
 
-  if (!wantMove && targetMob && !targetMob.dead){
+  if (!wantMove && targetMob && !targetMob.dead && player.fearT <= 0){
     var tdx = targetMob.x - px, tdy = targetMob.y - py;
     var tdist = Math.hypot(tdx, tdy);
     var reach = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue') ? 1.25 : 5.2;
@@ -13555,9 +14070,11 @@ function render(t){
   }
 
   drawBossZones(camX, camY);
+  drawRaidGrounds(camX, camY);
   drawGroundItems(camX, camY, t);
   drawObelisks(camX, camY, t);
 
+  if (!towerMode && !raidMode){
   var ncx = isoX(NPC.x, NPC.y) - camX, ncy = isoY(NPC.x, NPC.y) - camY;
   if (ncx > -140 && ncx < W + 140 && ncy > -140 && ncy < H + 140){
     drawStallMat(ncx, ncy, 'shop', t); drawMerchant(ncx, ncy, t);
@@ -13617,6 +14134,7 @@ function render(t){
   if (lgx > -140 && lgx < W + 140 && lgy > -140 && lgy < H + 140){
     drawStallMat(lgx, lgy, 'lottery', t); drawLotteryNpc(lgx, lgy, t);
   }
+  }
 
   for (var cli = 0; cli < collectItems.length; cli++){
     var cit = collectItems[cli];
@@ -13643,8 +14161,21 @@ function render(t){
     ctx.fillText('收藏品', cix, ciy - 24);
     ctx.restore();
   }
-  if (towerMode){
+  if (towerMode && !raidMode){
     drawTowerNpc(isoX(TOWER_NPC.x, TOWER_NPC.y) - camX, isoY(TOWER_NPC.x, TOWER_NPC.y) - camY, t);
+    if (towerFloor === 0){
+      var rgx = isoX(TOWER_NPC.x + 3, TOWER_NPC.y) - camX, rgy = isoY(TOWER_NPC.x + 3, TOWER_NPC.y) - camY;
+      drawStallMat(rgx, rgy, 'raidgate', t);
+      var rgp = 0.5 + Math.sin(t * 3) * 0.5;
+      ctx.save();
+      ctx.globalAlpha = 0.4 + rgp * 0.3; ctx.fillStyle = '#ff5a2a';
+      ctx.beginPath(); ctx.ellipse(rgx, rgy, 18 + rgp * 5, 9 + rgp * 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.95; ctx.strokeStyle = '#ffb24a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(rgx, rgy, 14 + rgp * 4, 7 + rgp * 2, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#ffd24a'; ctx.font = 'bold 12px "Microsoft YaHei",sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🔥', rgx, rgy - 1);
+      ctx.restore();
+    }
     if (towerPortal){
       var tpx = isoX(towerPortal.x, towerPortal.y) - camX;
       var tpy = isoY(towerPortal.x, towerPortal.y) - camY;
