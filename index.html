@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v196</title>
+<title>像素战斗 v198</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -9595,6 +9595,7 @@ function raidLeft(){
 }
 var TOWER_ROOM = { x0: 20, y0: 20, w: 22, h: 22 };   // 墙体围起 20×20 = 400 格战场
 var TOWER_ENTRY = { x: 30, y: 40 };
+var TOWER_CENTER = { x: 31, y: 31 };
 var TOWER_NPC = { x: 22, y: 40 };
 var TOWER_MAX = 999;
 function inTowerRoom(x, y){
@@ -9643,7 +9644,7 @@ function spawnTowerMobs(){
   for (var y = R.y0 + 1; y < R.y0 + R.h - 1; y++){
     for (var x = R.x0 + 1; x < R.x0 + R.w - 1; x++){
       if (!walkableCell(x, y)) continue;
-      if (Math.hypot(x - TOWER_ENTRY.x, y - TOWER_ENTRY.y) < 2.6) continue;
+      if (Math.hypot(x - TOWER_CENTER.x, y - TOWER_CENTER.y) < 2.6) continue;
       if (Math.hypot(x - TOWER_NPC.x, y - TOWER_NPC.y) < 1.6) continue;
       spots.push({ x: x, y: y });
     }
@@ -9764,7 +9765,8 @@ function enterTower(floor, fromInside){
   clearGroundItems(true);
   spawnMobs();
   resetTowerScene();
-  px = TOWER_ENTRY.x; py = TOWER_ENTRY.y;
+  var __land = towerFloor > 0 ? TOWER_CENTER : TOWER_ENTRY;
+  px = __land.x; py = __land.y;
   for (var i = 0; i < party.length; i++){
     var __ps = allySafeSpot(px + (i ? 1.2 : -1.2), py - 0.6, 1.5);
     party[i].x = __ps.x; party[i].y = __ps.y; party[i].vx = 0; party[i].vy = 0;
@@ -13398,7 +13400,7 @@ function tickHangTower(){
   var meleeHang = (classKey === 'warrior' || classKey === 'paladin' || classKey === 'rogue');
   var reach = meleeHang ? 1.3 : 10;
   var t = hangTarget;
-  if (!t || t.dead) t = nearestMob(10);
+  if (!t || t.dead) t = nearestMob(99);          // 全塔范围寻怪，不再只找 10 格内
   if (t){
     var d = Math.hypot(t.x - px, t.y - py);
     var holdR = (hangHoldMob === t) ? reach * 1.15 : reach;
@@ -13409,10 +13411,11 @@ function tickHangTower(){
       return;
     }
     hangTarget = t; targetMob = null; hangHoldMob = null;
-    if (meleeHang) walkAlong(t.x, t.y);
+    walkAlong(t.x, t.y);                         // 贴身 / 走到射程内再打
     return;
   }
-  // 塔内也自动捡装备（没怪时先捡完再上楼）
+  // 背包满时清掉残留拾取目标，避免被旧掉落卡住不走
+  hangLoot = null;
   if (bag.length < BAG_MAX && groundItems.length){
     var loot2 = nearestLoot(LOOT_R_HANG);
     if (loot2){
@@ -13422,17 +13425,9 @@ function tickHangTower(){
       return;
     }
   }
-  // 找不到怪（可能被墙卡住）：小范围绕一圈找路
-  var moved = Math.hypot(px - towerHangX, py - towerHangY);
-  towerHangX = px; towerHangY = py;
-  if (moved < 0.02){
-    towerHangStuck++;
-    if (towerHangStuck > 20){
-      towerHangStuck = 0; hangPath = null; hangPathGoal = null;
-      var R2 = TOWER_ROOM;
-      walkAlong(ri(R2.x0 + 2, R2.x0 + R2.w - 3), ri(R2.y0 + 2, R2.y0 + R2.h - 3));
-    }
-  } else towerHangStuck = 0;
+  // 本层暂无可打目标：在房间内巡逻找怪，不再原地一走一停
+  if (!hangPatrol || Math.hypot(hangPatrol.x - px, hangPatrol.y - py) < 1.4) pickPatrol();
+  walkAlong(hangPatrol.x, hangPatrol.y);
 }
 /* ---------- 挂机背包满：自动回城 → 自动回收 → 自动修理 ---------- */
 var hangTownPhase = 0;        // 0 无 / 1 回城后走向商人
