@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v195</title>
+<title>像素战斗 v196</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -3556,11 +3556,32 @@ function slotKeysOf(slotId){
   if (slotId === 'bracelet') return ['bracelet1', 'bracelet2'];
   return [slotId];
 }
+/* 单件对比：1=a 更好，-1=b 更好，0=持平 */
+function itemCompare(a, b){
+  var pa = primaryStat(a), pb = primaryStat(b);
+  if (pa > pb + 0.001) return 1;
+  if (pa < pb - 0.001) return -1;
+  var aa = itemPower(a), bb = itemPower(b);
+  if (aa > bb + 0.001) return 1;
+  if (aa < bb - 0.001) return -1;
+  if (a.rarity > b.rarity) return 1;
+  if (a.rarity < b.rarity) return -1;
+  return 0;
+}
 function slotKeyFor(it){
   var oe = ownerEquipped();
   var ks = slotKeysOf(it.slot);
-  for (var i = 0; i < ks.length; i++) if (!oe[ks[i]]) return ks[i];
-  return ks[0];
+  if (it.slot === 'artifact'){
+    for (var ai = 0; ai < ks.length; ai++) if (!oe[ks[ai]]) return ks[ai];
+    return ks[0];
+  }
+  var weakKey = ks[0], weakItem = null;
+  for (var j = 0; j < ks.length; j++){
+    var e = oe[ks[j]];
+    if (!e || itemDur(e) <= 0) return ks[j];          // 有空位（含损坏）优先填空
+    if (!weakItem || itemCompare(e, weakItem) < 0){ weakKey = ks[j]; weakItem = e; }
+  }
+  return weakKey;
 }
 function slotTagOf(slotId){
   if (slotId === 'artifact') return '神器';
@@ -3584,17 +3605,18 @@ function primaryStat(it){
 function itemCmpState(it){
   if (!it || it.book) return '';
   if (it.slot === 'artifact') return '';
-  var cmp = ownerEquipped()[slotKeyFor(it)];
-  if (!cmp) return 'up';
-  if (itemDur(cmp) <= 0) return 'up';
-  var pa = primaryStat(it), pb = primaryStat(cmp);
-  if (pa > pb + 0.001) return 'up';          // 主属性（攻击/魔法）优先判高低
-  if (pa < pb - 0.001) return 'dn';
-  var a = itemPower(it), b = itemPower(cmp);
-  if (a > b + 0.001) return 'up';
-  if (a < b - 0.001) return 'dn';
-  if (it.rarity > cmp.rarity) return 'up';   // 属性持平但品质更高
-  return '';
+  var oe = ownerEquipped();
+  var ks = slotKeysOf(it.slot);
+  var worn = [];
+  for (var i = 0; i < ks.length; i++){
+    var e = oe[ks[i]];
+    if (e && itemDur(e) > 0) worn.push(e);
+  }
+  if (worn.length < ks.length) return 'up';  // 有空位（含损坏）可装
+  var weak = worn[0];
+  for (var k = 1; k < worn.length; k++) if (itemCompare(worn[k], weak) < 0) weak = worn[k];
+  var c = itemCompare(it, weak);
+  return c > 0 ? 'up' : (c < 0 ? 'dn' : '');
 }
 // 32×32 像素风装备小图标
 function drawItemIcon(cv, kind, col, dim){
