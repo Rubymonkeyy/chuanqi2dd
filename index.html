@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v190</title>
+<title>像素战斗 v192</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -4179,6 +4179,13 @@ var ultT = 0;           // 大招剩余秒数
 var ULT_MAP = { warrior:'ultwar', mage:'ultmag', taoist:'ulttao', rogue:'ultrog',
                 warlock:'ultwlk', hunter:'ulthun', paladin:'ultpal' };
 var myPassive = null;   // {id, lv, exp} 不计入 4 个技能位
+/* v192：职业天生自带被动（不占技能书被动槽） */
+var INNATE_PASSIVE = {
+  rogue:   { icon:'💨', name:'闪避',     desc:'天生 30% 概率闪避所有物理/魔法攻击' },
+  warlock: { icon:'🔥', name:'献祭',     desc:'周围 10 码怪物每秒受到 力量+敏捷+智力 总和伤害' },
+  hunter:  { icon:'🦅', name:'猎鹰守护', desc:'攻击提高 300 点' },
+  paladin: { icon:'⚔', name:'复仇反击', desc:'被攻击时 20% 几率反击，造成普攻物理伤害+力量值' }
+};
 
 var SKILL_LIB = {
   /* 战士 */
@@ -4499,7 +4506,7 @@ function doBreakLevel(){
   if (panelOpen) renderPanel();
   return true;
 }
-function baseAtk(){ return CLS().atk + (player.level - 1) * CLS().atkG; }
+function baseAtk(){ return CLS().atk + (player.level - 1) * CLS().atkG + (classKey === 'hunter' ? 300 : 0); }
 function baseMagic(){ return CLS().mag + (player.level - 1) * CLS().magG; }
 // 面板属性：装备的 攻击 / 魔法 / 道术 直接加到伤害基数
 // 人物整体伤害 -20%
@@ -4531,6 +4538,42 @@ function castTimeOf(sk){
   return (sk.cast || 0) * (1 - cut / 100) / (1 + stats.castSpeed / 100);   // 天赋：施法时间缩短
 }
 function attackInterval(){ return 1.0 / (1 + stats.atkSpeed / 100); }
+/* v192：盗贼闪避 */
+function playerDodge(){ return classKey === 'rogue' && Math.random() < 0.30; }
+/* v192：圣骑士复仇反击 */
+function passiveCounter(m){
+  if (classKey !== 'paladin' || !m || m.dead) return;
+  if (Math.random() >= 0.20) return;
+  var raw = atkPower() * (1 + stats.atkDamage / 100) + attrLine('str');
+  var out = hitFor(m, Math.max(1, Math.round(raw)), true);
+  if (out > 0){
+    m.hp -= out; m.hit = 0.18;
+    addFloat(m.x, m.y, '反击 ' + out, '#ffd479', 13);
+    addFx('slash', m.x, m.y, 0.2, '#ffd479');
+    if (m.hp <= 0) killMob(m);
+  }
+}
+/* v192：术士献祭光环：10 码内每秒按 力+敏+智 总和灼烧 */
+var immolateT = 0;
+function updatePassiveAura(dt){
+  if (classKey !== 'warlock'){ immolateT = 0; return; }
+  immolateT -= dt;
+  if (immolateT > 0) return;
+  immolateT = 1;
+  var tot = Math.round(attrLine('str') + attrLine('agi') + attrLine('int'));
+  for (var i = 0; i < mobs.length; i++){
+    var m = mobs[i];
+    if (m.dead || foeBlocked(m)) continue;
+    if (Math.hypot(m.x - px, m.y - py) > 10) continue;
+    var out = hitFor(m, Math.max(1, tot), true);
+    if (out > 0){
+      m.hp -= out; m.hit = 0.18;
+      addFloat(m.x, m.y, '-' + out, '#c89aff', 12);
+      addFx('fire', m.x, m.y, 0.25, '#ff7a4a');
+      if (m.hp <= 0) killMob(m);
+    }
+  }
+}
 
 /* ================= 怪物 ================= */
 var mobs = [];
@@ -5681,6 +5724,7 @@ function mobMeleeDamage(m, tgt, tIsPlayer){
   if (tIsPlayer){
     var __md = Math.hypot(px - m.x, py - m.y);
     if (m.boss && __md > 2.6) return 0;   // v174：首领近身距离校验，出范围不再被近战打到
+    if (playerDodge()){ addFloat(px, py, '闪避', '#9fe8ff', 14); addFx('wind', px, py, 0.25, '#9fe8ff'); return 0; }
     dmg = mobHitPlayer(m, dmg);
     dmg = applyShield(dmg);
     if (myPassive) addSkillExp(myPassive.id, 1);
@@ -5688,7 +5732,7 @@ function mobMeleeDamage(m, tgt, tIsPlayer){
     if (dmg > 0) addFloat(px, py, '-' + dmg, '#ff6b5e', 15);
     addFx('slash', px, py, 0.25, '#ff6b5e');
     sfx('hurt');
-    if (player.hp <= 0) onPlayerDeath();
+    if (player.hp <= 0) onPlayerDeath(); else passiveCounter(m);
   } else if (tgt && tgt.pet){
     if (pets.indexOf(tgt.pet) < 0) return 0;
     var petDmg = Math.max(1, Math.round(dmg * petMeleeMul(tgt.pet) - (tgt.pet.inDef || 0)));
@@ -6238,6 +6282,7 @@ function updateMobShots(dt){
     }
     sh.x = nx2; sh.y = ny2;
     if (!isSafe(px, py) && Math.hypot(sh.x - px, sh.y - py) < 0.78){
+      if (playerDodge()){ addFloat(px, py, '闪避', '#9fe8ff', 14); addFx('wind', px, py, 0.25, '#9fe8ff'); mobShots.splice(i, 1); continue; }
       var hd = mobHitPlayer({ arch: sh.arch, level: sh.lvl, tier: sh.tier || 0,
                               boss: sh.boss, isSuper: sh.isSuper }, sh.dmg);
       hd = applyShield(hd);
@@ -8932,6 +8977,12 @@ function renderPanel(){
          (pmax ? '满级' : myPassive.exp + '/' + pneed) + '</i></span></div>' +
          '<div class="statBar"><i style="width:' + psp.toFixed(1) + '%"></i></div></div>';
   }
+  var __ip = INNATE_PASSIVE[classKey];
+  if (__ip){
+    s += '<div class="stat" style="cursor:help"><div class="statTop"><b>' + __ip.icon + ' ' + __ip.name +
+         ' <i style="font-style:normal;font-size:10px;opacity:.55">被动</i></b>' +
+         '<span class="statVal"><i style="font-style:normal;font-size:10px;opacity:.6">' + __ip.desc + '</i></span></div></div>';
+  }
   if (!s) s = '<div class="emptyTip">还没有技能。BOSS 有 0.1% 概率掉技能书，捡到后点背包里的书学习。</div>';
   document.getElementById('skillList').innerHTML = s;
   Array.prototype.forEach.call(document.getElementById('skillList').querySelectorAll('[data-skpick]'), function(el){
@@ -9499,8 +9550,8 @@ function closeCollect(){
 /* ================= 通天塔（1 - 999 层） ================= */
 var towerMode = false, towerFloor = 0, towerBest = 0, towerPortal = null, towerCool = 0;
 var towerGateCool = 0;
-/* ===== 通天塔每日进入次数（v80）：每天 3 次，凌晨 0:00 重置 ===== */
-var TOWER_DAILY_MAX = 3;
+/* ===== 通天塔每日进入次数：每天 5 次，凌晨 0:00 重置 ===== */
+var TOWER_DAILY_MAX = 5;
 var towerDaily = { key: '', used: 0 };
 function towerDayKey(){                 // 凌晨 0:00 为一天的分界
   var d = new Date();
@@ -11427,7 +11478,7 @@ function guideHtml(idx){
       '<tr><td>地图</td><td>20 张，Lv.1~200 逐级推进；每张地图都有地形特色（仙人掌、沼泽下陷、雪地打滑、火山喷发、巨石人巡逻…）</td></tr>' +
       '<tr><td>BOSS</td><td>每张地图击杀 50 只怪刷 1 只 BOSS；再杀 5 只 BOSS 刷 1 只超级 BOSS；场上已有 BOSS 也会继续刷</td></tr>' +
       '<tr><td>追击</td><td>BOSS 与超级 BOSS 全图追击玩家，移速 +20%</td></tr>' +
-      '<tr><td>通天塔</td><td>每天 3 次（0:00 重置），塔内死亡回城且地面掉落全部消失</td></tr>' +
+      '<tr><td>通天塔</td><td>每天 5 次（0:00 重置），塔内死亡回城且地面掉落全部消失</td></tr>' +
       '</table>' +
       '<h4>装备与成长</h4>' +
       '<table>' +
@@ -13714,7 +13765,7 @@ function startGame(clsKey){
   px = SPAWN.x; py = SPAWN.y;
   targetMob = null; moveTarget = null; pets = []; petShots = [];
   cdState = {}; casting = null; playerChannel = null; autoSkill = {};
-  mySkills = []; allSkills = {}; myPassive = null; ultT = 0;
+  mySkills = []; allSkills = {}; myPassive = null; ultT = 0; immolateT = 0;
   var sts = CLS().startSkills || [];
   for (var si = 0; si < sts.length; si++){
     var __e = ownedEntry(sts[si]);
@@ -13965,6 +14016,7 @@ function update(dt){
 
   updateChannel(dt);
   updateWrath(dt);
+  updatePassiveAura(dt);
 
   for (var bi = bolts.length - 1; bi >= 0; bi--){
     var b = bolts[bi];
