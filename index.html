@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>像素战斗 v198</title>
+<title>像素战斗 v199</title>
 <meta name="game-version" content="v105">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -4508,7 +4508,7 @@ function doBreakLevel(){
   if (player.level >= BREAK_MAX){ toast('已达等级上限 ' + BREAK_MAX); return false; }
   var nx = player.level + 1, c = breakCost(nx);
   var have = player.brk || 0, mat = player.matter || 0;
-  if (have < c.stone){ toast('突破石不足：需要 ' + c.stone + ' 个（现有 ' + have + '，通天塔每爬 30 层 +1）', 3400); return false; }
+  if (have < c.stone){ toast('突破石不足：需要 ' + c.stone + ' 个（现有 ' + have + '，前 300 层每 30 层 +1，之后每 10 层 +1）', 3400); return false; }
   if (mat < c.matter){ toast('物质不足：需要 ' + c.matter + '（现有 ' + mat + '）', 3400); return false; }
   player.brk = have - c.stone;
   player.matter = mat - c.matter;
@@ -8884,7 +8884,7 @@ function renderStatSheet(){
   var breakHtml = '<div class="psGroup">等级突破</div>';
   breakHtml += row('等级 / 上限', player.level + ' / ' + BREAK_MAX,
            player.level >= LEVEL_SOFT_CAP ? (player.level >= BREAK_MAX ? '已满级' : '词条上限已解除') : '200 级后可突破');
-  breakHtml += row('突破石', String(player.brk || 0), '通天塔每爬 30 层 +1');
+  breakHtml += row('突破石', String(player.brk || 0), '前 300 层每 30 层 +1，之后每 10 层 +1');
   if (canBreakLevel()){
     var nc0 = breakCost(player.level + 1);
     var ok0 = (player.brk || 0) >= nc0.stone && (player.matter || 0) >= nc0.matter;
@@ -10108,12 +10108,13 @@ function raidTick(dt){
 
 
 var SUPER_DROP_P = 0.003;   // v145：每累计 50 层掉超神装概率
-var towerClimb = 0;         // 累计爬塔层数（每 30 层给 1 突破石）
+var towerClimb = 0;         // 累计爬塔层数（前 300 层每 30 层 1 个，之后每 10 层 1 个）
 function towerNext(){
   if (towerFloor >= TOWER_MAX){ toast('已登顶第 ' + TOWER_MAX + ' 层！'); return; }
   var nf = towerFloor + 1;
   towerClimb++;
-  if (towerClimb % 30 === 0){
+  var brkEvery = towerClimb > 300 ? 10 : 30;
+  if (towerClimb % brkEvery === 0){
     player.brk = (player.brk || 0) + 1;
     addFloat(px, py, '突破石 +1', '#ffd479', 20);
     toast('🏅 通天塔累计爬 ' + towerClimb + ' 层：获得 突破石 ×1（共 ' + player.brk + ' 个）', 4200);
@@ -11418,7 +11419,7 @@ function guideHtml(idx){
       '<tr><td>野蛮冲撞 / 闪现</td><td>战士新增基础技能 <b>野蛮冲撞</b>（🐃）：锁定 15 格内目标，瞬间撞到它面前并造成 2.6 倍物理伤害，落点半径 1.9 格内一同击伤并定身 0.5 秒；法师新增基础技能 <b>闪现</b>（✦）：朝面向方向（有目标时朝目标）闪现 6 格，被墙挡会自动缩短距离</td></tr>' +
       '<tr><td>等级突破</td><td>200 级后不再靠经验：人物面板「属性」页有<b>突破按钮</b>。201~205 每次 <b>10 突破石 + 2000 物质</b>，206~210 每次 <b>20 突破石 + 4000 物质</b>，上限 210 级；<b>突破后所有词条上限解除</b>（移动 50%、暴击 50%、其它 200% 等都不再封顶）</td></tr>' +
       '<tr><td>超神装</td><td><b style="color:#3ad35a">熔火之心</b>：通天塔<b>每累计 50 层</b>（50/100/150…）有 <b>0.3%</b> 概率掉落，绿色品质、Lv.205、槽位随机、<b>属性固定不变</b>——力敏智各 200，移速 15%，攻速/施法/攻伤/魔伤/暴击/暴伤各 20%，吸血吸蓝各 10%，回血回蓝各 5%，攻击/魔法 500，物防/魔防 400，生命/魔法 3000。不可洗练、不会自动回收</td></tr>' +
-      '<tr><td>突破石</td><td>通天塔<b>累计每爬 30 层</b>给 1 个（不是当前层数，是从开始爬起的累计，例如爬到第 30/60/90… 层 → 包裹 +1）</td></tr>' +
+      '<tr><td>突破石</td><td>按<b>累计层数</b>：前 300 层每 30 层给 1 个，超过 300 层后每 10 层给 1 个</td></tr>' +
       '<tr><td>背包满</td><td>挂机时背包满 500 件 会自动回城（<b>仅野外地图</b>，通天塔内不触发、不会退塔）、走到商人身边自动回收并自动修理；<em>回收只给半价</em>、<em>自动修理按 2 倍收费</em>，处理完继续挂机</td></tr>' +
       '<tr><td>挂机</td><td>挂机模式下队友倒地 <em>30 秒</em>后自动被救起（50% 血量），无需站墓碑</td></tr>' +
       '<tr><td>队友装备</td><td>给队友穿的装备属性全部生效：攻击 / 魔法、生命上限、防御减伤（上限 60%）、增伤、暴击、吸血、回血回蓝</td></tr>' +
